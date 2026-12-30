@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#040706">
+<title>Masferd // Low-Level Lab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23050a08' stroke='%235cff98' stroke-width='3'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-weight='700' font-size='26' fill='%235cff98'%3E0x%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#040706;--panel:#08100d;--panel2:#0c1713;--line:#1a3328;--line2:#295240;
+  --g:#5cff98;--c:#4ce2ff;--a:#ffb444;--r:#ff3e56;--p:#c098ff;
+  --txt:#dcebe2;--mut:#7c9788;
+  --mono:"SFMono-Regular",Consolas,Monaco,"Liberation Mono","Courier New",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--mono);min-height:100vh;overflow-x:hidden}
+section[id]{scroll-margin-top:68px}
+#matrix{position:fixed;inset:0;width:100%;height:100%;z-index:-1;opacity:.13;pointer-events:none}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+.wrap{width:min(1260px,94vw);margin:0 auto}
+
+/* Top Navigation with Submenus */
+.topbar{position:sticky;top:0;z-index:90;background:#050a08;border-bottom:1px solid var(--line)}
+.topbar-in{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:1.2px;color:var(--g);font-size:13px;white-space:nowrap;text-decoration:none}
+.brand-mark{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--g);border-radius:4px;font-size:10px;background:#0a2015;color:var(--g)}
+.brand span{color:var(--mut);font-weight:400}
+
+.nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.nav > a,.nav > button,.dd > button{
+  color:#aec8b9;background:#0a1410;border:1px solid #1d382d;
+  padding:6px 10px;font-size:10px;text-decoration:none;border-radius:3px;
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+}
+.nav > a:hover,.nav > button:hover,.dd > button:hover,.dd.open > button{border-color:var(--g);color:var(--g);background:#0d1f16}
+.dd{position:relative}
+.dd-menu{
+  display:none;position:absolute;top:calc(100% + 5px);left:0;min-width:210px;
+  background:#07100c;border:1px solid var(--line2);border-radius:4px;padding:5px;
+  box-shadow:0 14px 32px rgba(0,0,0,.78);z-index:120;
+}
+.dd.open .dd-menu{display:flex;flex-direction:column;gap:2px}
+.dd-menu button{
+  width:100%;text-align:left;background:transparent;border:1px solid transparent;
+  color:#b6d0c1;padding:7px 9px;font-size:10.5px;border-radius:3px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.dd-menu button:hover{background:#0f2419;border-color:#264c3a;color:var(--g)}
+.dd-menu button small{color:var(--mut);font-size:9px}
+
+.hud{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--mut);white-space:nowrap}
+.rank-pill{border:1px solid #2b5944;background:#0b2016;color:var(--g);padding:4px 8px;border-radius:3px;font-weight:700}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--g);display:inline-block}
+
+/* Hero & 7-Window Workspace */
+.hero{padding:20px 0 8px}
+.hero-top{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:14px;flex-wrap:wrap}
+.hero-copy{max-width:650px}
+.hero-copy h1{margin:0;font-size:clamp(24px,3.6vw,38px);line-height:1.08;letter-spacing:-1px;color:#eefff4}
+.hero-copy h1 em{font-style:normal;color:var(--g)}
+.hero-copy p{margin:8px 0 0;font:14px/1.6 var(--sans);color:#9db8a8}
+
+.cta{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0}
+.btn{
+  border:1px solid var(--g);background:#0a2216;color:var(--g);
+  padding:10px 16px;font-size:11px;letter-spacing:.6px;border-radius:3px;
+  text-decoration:none;display:inline-flex;align-items:center;justify-content:center;
+  gap:6px;white-space:nowrap;min-height:38px;transition:background .15s,color .15s,border-color .15s;
+}
+.btn:hover{background:var(--g);color:#041008}
+.btn.sec{border-color:#2a4a3c;color:#b8d1c3;background:#09120f}
+.btn.sec:hover{border-color:var(--c);color:var(--c);background:#091a20}
+.btn.red{border-color:#691d29;color:#ff8998;background:#1a090c}
+.btn.red:hover{background:var(--r);color:#140305;border-color:var(--r)}
+.btn.sm{padding:5px 9px;font-size:10px;min-height:28px}
+
+.stage-shell{
+  border:1px solid var(--line2);border-radius:5px;overflow:hidden;
+  background:
+    linear-gradient(rgba(26,51,40,.14) 1px,transparent 1px) 0 0/26px 26px,
+    linear-gradient(90deg,rgba(26,51,40,.14) 1px,transparent 1px) 0 0/26px 26px,
+    #020504;
+}
+.stage-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:6px 10px;background:#07100c;border-bottom:1px solid var(--line);font-size:10px;color:var(--mut);flex-wrap:wrap;
+}
+.grp{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.live{color:var(--g);font-weight:700}
+.live.paused{color:var(--a)}
+
+.stage{position:relative;height:510px;width:100%;overflow:hidden;user-select:none}
+.stage.tiled{
+  display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:225px;gap:8px;padding:8px;height:auto;overflow:visible;
+}
+.win{
+  position:absolute;display:flex;flex-direction:column;border-radius:4px;overflow:hidden;
+  border:1px solid #264839;box-shadow:0 12px 30px rgba(0,0,0,.72);min-width:210px;min-height:125px;
+  will-change:left,top;
+}
+.stage.tiled .win{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:225px!important}
+.stage.tiled .win[data-win="6"]{grid-column:span 2}
+.win.minimized{display:none!important}
+.win.maximized{position:absolute!important;inset:8px!important;width:calc(100% - 16px)!important;height:calc(100% - 16px)!important;z-index:80!important}
+.win.focused{outline:1px solid rgba(255,255,255,.22)}
+
+.t-dark{background:#040a07;border-color:#1f4b36;color:#bbf2cf}
+.t-dark .wbar{background:#0a1812;border-bottom:1px solid #1b3d2d;color:#8ad2a7}
+.t-white{background:#f5f7f6;border-color:#b8c4be;color:#111b16}
+.t-white .wbar{background:#e1e7e4;border-bottom:1px solid #bdc9c3;color:#23332b}
+.t-white .wbtn{border-color:#a2b0a9;color:#1f2f27;background:#f3f6f4}
+.t-white .wbtn:hover{background:#111b16;color:#fff}
+.t-white .wfoot{background:#e6ece9;border-top:1px solid #c2cec8;color:#41534a}
+.t-white .hg{color:#0a6c3a;font-weight:700}.t-white .hc{color:#095a78;font-weight:700}.t-white .hr{color:#b4152b;font-weight:700}.t-white .ho{color:#914e00}.t-white .hm{color:#5e7067}
+.t-red{background:#100406;border-color:#721d2a;color:#ffd2d8}
+.t-red .wbar{background:#23080c;border-bottom:1px solid #5e1722;color:#ff8495}
+.t-red.focused{border-color:var(--r)}
+.t-cyan{background:#040b0e;border-color:#1b4a59;color:#c7effa}
+.t-cyan .wbar{background:#081920;border-bottom:1px solid #18404d;color:#78d9f0}
+.t-amber{background:#0e0a04;border-color:#5f4318;color:#ffe6ba}
+.t-amber .wbar{background:#1f1608;border-bottom:1px solid #4e3613;color:#ffc466}
+
+.wbar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;font-size:10px;letter-spacing:.5px;cursor:grab;flex-shrink:0}
+.wbar:active{cursor:grabbing}
+.wtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.wdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.t-dark .wdot{background:var(--g)}.t-white .wdot{background:#d62d3f}.t-red .wdot{background:var(--r)}.t-cyan .wdot{background:var(--c)}.t-amber .wdot{background:var(--a)}
+.wacts{display:flex;gap:3px;flex-shrink:0}
+.wbtn{width:19px;height:17px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:inherit;font-size:10px;line-height:1;padding:0;border-radius:2px}
+.wbtn:hover{background:rgba(255,255,255,.18)}
+.wbody{flex:1;overflow:hidden;padding:6px 8px;font-size:10px;line-height:1.48;display:flex;flex-direction:column;justify-content:flex-end}
+.wlines{white-space:pre;overflow:hidden}
+.wfoot{padding:3px 8px;font-size:9px;display:flex;justify-content:space-between;gap:8px;background:rgba(0,0,0,.45);border-top:1px solid rgba(255,255,255,.07);color:var(--mut);flex-shrink:0}
+.hg{color:var(--g)}.hc{color:var(--c)}.hr{color:#ff4c63}.ho{color:var(--a)}.hp{color:var(--p)}.hm{color:#688073}.hw{color:#f3fbf6}
+
+.dock{display:flex;align-items:center;gap:5px;padding:7px 9px;background:#07100c;border-top:1px solid var(--line);overflow-x:auto}
+.dock-lbl{font-size:9px;color:var(--mut);letter-spacing:1px;padding-right:3px;white-space:nowrap}
+.dtab{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border:1px solid #223f32;background:#0a1410;color:#9eb9aa;padding:4px 8px;font-size:10px;border-radius:3px}
+.dtab .sw{width:7px;height:7px;border-radius:2px}
+.dtab.active{border-color:var(--g);color:#eefff4;background:#10251b}
+.dtab.min{opacity:.5;border-style:dashed}
+.dtab:hover{opacity:1;border-color:var(--c)}
+
+/* Sections */
+section.sec{padding:44px 0 8px}
+.sec-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.sec-h h2{margin:0;font-size:clamp(19px,2.6vw,26px);color:#eefff4;letter-spacing:-.5px}
+.sec-h small{font-size:10px;color:var(--c);letter-spacing:.9px}
+
+/* Reality Check / Honest Guide */
+.reality-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.real-card{border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:14px 15px}
+.real-card h3{margin:0 0 6px;font-size:12px;color:var(--a);letter-spacing:.4px}
+.real-card p{margin:0;font:13.5px/1.6 var(--sans);color:#b2cbbe}
+
+/* Modules Grid */
+.rooms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:10px}
+.room-card{
+  border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:14px;
+  display:flex;flex-direction:column;gap:8px;text-align:left;color:var(--txt);transition:border-color .15s;
+}
+.room-card:hover,.room-card.active{border-color:var(--g);background:#0c1c15}
+.room-top{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:.9px}
+.lvl{padding:2px 6px;border-radius:2px;border:1px solid #284c3b;color:var(--g)}
+.lvl.mid{border-color:#5f4318;color:var(--a)}
+.lvl.hard{border-color:#6e202c;color:#ff7e8f}
+.room-card h3{margin:0;font-size:13.5px;color:#effff5}
+.room-card p{margin:0;font:12.5px/1.5 var(--sans);color:#97b1a2}
+.room-use{font:11.5px/1.4 var(--sans);color:var(--c);border-top:1px solid #162b22;padding-top:7px}
+.pbar{height:4px;background:#13251b;border-radius:99px;overflow:hidden}
+.pbar span{display:block;height:100%;background:var(--g);width:0;transition:width .25s}
+
+/* Active Lesson Reader */
+.room-view{margin-top:14px;display:grid;grid-template-columns:280px 1fr;gap:12px;align-items:start}
+.task-list,.task-body{border:1px solid var(--line);background:var(--panel);border-radius:5px}
+.task-list{padding:12px}
+.task-list h4{margin:0 0 9px;font-size:10px;letter-spacing:1.1px;color:var(--g)}
+.titem{
+  width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;
+  text-align:left;background:#0a130f;border:1px solid transparent;color:#a0baab;
+  padding:9px;font-size:10.5px;border-radius:3px;margin-bottom:4px;line-height:1.35;
+}
+.titem:hover{border-color:#2b5741;color:#e2f6ea}
+.titem.active{border-color:var(--g);color:var(--g);background:#10251a}
+.titem.done .flag{color:var(--g)}
+.titem .flag{color:#355344;font-size:11px;flex-shrink:0}
+
+.task-body{padding:clamp(18px,2.8vw,30px)}
+.t-meta{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:var(--c);flex-wrap:wrap}
+.task-body h3{margin:8px 0 12px;font-size:clamp(21px,2.9vw,28px);color:#f2fff7;line-height:1.2}
+.use-box{border-left:3px solid var(--c);background:#071920;padding:10px 13px;margin-bottom:14px;font:13.5px/1.55 var(--sans);color:#c4f1ff}
+.use-box b{color:var(--c);font-size:10px;letter-spacing:.9px;display:block;margin-bottom:3px}
+.explain-box{font:15px/1.72 var(--sans);color:#e4f4ea;margin:0 0 14px}
+.art-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.art-card{border:1px solid #1b3629;background:#050b08;padding:12px 14px;border-radius:4px}
+.art-card h5{margin:0 0 6px;font-size:10px;letter-spacing:.9px;color:var(--a)}
+.art-card p{margin:0;font:13.5px/1.62 var(--sans);color:#b7d0c1}
+.art-card.fact{border-color:#4c2330;background:#13080b}
+.art-card.fact h5{color:#ff6a7e}
+.art-card.fact p{color:#efd3d7}
+.code-blk{background:#020604;border:1px solid #1c3a2b;padding:13px 15px;border-radius:4px;font-size:12.5px;line-height:1.68;color:var(--g);overflow-x:auto;white-space:pre;margin:12px 0}
+
+.quiz{margin-top:16px;border:1px solid #284c3a;background:#08140f;padding:14px;border-radius:4px}
+.quiz-h{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--c);letter-spacing:.9px;margin-bottom:7px}
+.quiz-q{font:14px/1.55 var(--sans);color:#e7f6ed;margin-bottom:10px}
+.q-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q-opt{text-align:left;padding:10px 11px;border:1px solid #254636;background:#040a08;color:#c5dcd0;font:12.5px/1.45 var(--sans);border-radius:3px}
+.q-opt:hover{border-color:var(--c);color:#f0fdff}
+.q-opt.ok{border-color:var(--g);background:#0e2a1b;color:var(--g)}
+.q-opt.no{border-color:var(--r);background:#260a0f;color:#ff9ba8}
+.q-fb{margin-top:9px;font:12.5px/1.55 var(--sans);min-height:18px}
+.t-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px;flex-wrap:wrap}
+
+/* Interactive Lab */
+.lab-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.pill{border:1px solid #1f3c2e;background:#08120e;color:#9eb9aa;padding:6px 11px;font-size:10px;border-radius:3px}
+.pill.active,.pill:hover{border-color:var(--g);color:var(--g);background:#0f2419}
+.lab-box{border:1px solid var(--line2);background:var(--panel);border-radius:5px;padding:18px}
+.lpane{display:none}.lpane.active{display:block}
+.lpane h3{margin:0 0 4px;font-size:15px;color:var(--g)}
+.lpane > p{margin:0 0 12px;font:13.5px/1.55 var(--sans);color:#9fb8a9}
+.bit-row{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin:10px 0}
+.bit-sw{border:1px solid #274838;background:#040907;border-radius:4px;padding:9px 3px;text-align:center;color:#789284}
+.bit-sw .w{font-size:9px;display:block}.bit-sw .v{font-size:22px;font-weight:700;display:block;margin:4px 0}
+.bit-sw.on{border-color:var(--g);background:#0f2a1c;color:var(--g)}
+.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.row input,.row select{background:#030705;border:1px solid #2a4c3b;color:var(--g);padding:7px 10px;border-radius:3px;font-size:12px;outline:none}
+.m5{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px}
+.mc{border:1px solid #1b3629;background:#030705;padding:9px;border-radius:4px}
+.mc small{display:block;font-size:9px;color:var(--mut);margin-bottom:3px}
+.mc b{font-size:12.5px;color:var(--c);word-break:break-word}
+.mc.op b{color:var(--a)}
+.grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
+.cedit{width:100%;min-height:175px;background:#020604;border:1px solid #274a38;color:var(--g);padding:10px;border-radius:4px;font:12px/1.6 var(--mono);resize:vertical;outline:none}
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:8px}
+.rbox{border:1px solid #1c3a2b;background:#030705;padding:7px 9px;border-radius:3px}
+.rbox small{font-size:9px;color:var(--mut);display:block}.rbox b{font-size:13px;color:var(--g)}
+.rbox.chg{border-color:var(--a);background:#1b1307}.rbox.chg b{color:var(--a)}
+.tout{background:#020604;border:1px solid #1b3528;border-radius:3px;padding:9px;font-size:11px;line-height:1.5;max-height:155px;overflow-y:auto;white-space:pre-wrap;color:#b2d7c0}
+.hbox{background:#020604;border:1px solid #234234;padding:9px 11px;border-radius:4px;font-size:11.5px;color:var(--g);word-break:break-all;margin:6px 0}
+.hgrid{display:grid;grid-template-columns:repeat(32,1fr);gap:2px;margin:8px 0}
+.hb{height:8px;border-radius:1px;background:#11261b}.hb.on{background:#4ee287}.hb.fl{background:var(--r)}
+.stower{display:flex;flex-direction:column-reverse;gap:4px;min-height:150px;border:1px dashed #2e5642;background:#020604;padding:9px;border-radius:4px}
+.sitem{border:1px solid var(--c);background:#082028;color:#a9f0ff;padding:6px 9px;font-size:11.5px;border-radius:3px;display:flex;justify-content:space-between}
+.mrow{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
+.mcell{border:1px solid #264c3a;background:#030806;padding:10px;border-radius:4px;text-align:center}
+.mcell small{display:block;font-size:10px;color:var(--mut)}.mcell b{font-size:18px;color:var(--a)}.mcell span{display:block;font-size:10px;color:var(--c)}
+
+
+/* Fullscreen Workspace Mode (Desktop + Mobile) */
+.stage-shell.fs-mode{
+  position:fixed;inset:0;z-index:300;border-radius:0;border:0;
+  display:flex;flex-direction:column;height:100vh;height:100dvh;
+}
+.stage-shell.fs-mode .stage{flex:1;height:auto;min-height:0;overflow-y:auto}
+.stage-shell.fs-mode .stage.tiled{height:auto;align-content:start}
+#btnFsExit{display:none}
+.stage-shell.fs-mode #btnFsExit{display:inline-flex}
+.stage-shell.fs-mode #btnFs{display:none}
+.fs-esc-bar{
+  display:none;position:fixed;top:10px;right:12px;z-index:320;
+}
+body.has-fs .fs-esc-bar,body.has-max .fs-esc-bar{display:flex;gap:6px}
+.esc-chip{
+  border:1px solid var(--r);background:#1b070a;color:#ff9aa8;
+  padding:8px 13px;font-size:11px;font-weight:700;letter-spacing:.6px;
+  border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.75);
+}
+.esc-chip:hover{background:var(--r);color:#140305}
+
+/* Longer, structured factual closing notes */
+.reality-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.real-card{border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:16px 18px}
+.real-card h3{margin:0 0 8px;font-size:12.5px;color:var(--a);letter-spacing:.4px}
+.real-card p{margin:0 0 9px;font:13.5px/1.68 var(--sans);color:#b9d2c4}
+.real-card p:last-child{margin-bottom:0}
+.real-card.wide{grid-column:1/-1;border-color:var(--line2);background:#07120e}
+.real-card.wide h3{color:var(--g)}
+.real-list{margin:8px 0 0;padding-left:18px;font:13.5px/1.68 var(--sans);color:#c2dbcd}
+.real-list li{margin-bottom:6px}
+
+
+/* Hex File Analyzer */
+.dropzone{
+  border:1px dashed var(--line2);background:#040a07;border-radius:4px;
+  padding:16px;text-align:center;color:#9eb9aa;font:12.5px/1.5 var(--sans);margin:10px 0;
+  transition:border-color .15s,background .15s;cursor:pointer;
+}
+.dropzone.over,.dropzone:hover{border-color:var(--g);background:#0a1c14;color:#effff5}
+.hex-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}
+.hexdump-out{
+  background:#020604;border:1px solid #1b3629;border-radius:4px;padding:10px 12px;
+  font:11.5px/1.58 var(--mono);color:#c2e2cf;max-height:220px;overflow:auto;white-space:pre;
+}
+
+/* Stack Frame Overflow Visualizer */
+.sf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.sf-slot{
+  border:1px solid #264c3a;background:#030806;border-radius:4px;padding:10px;
+}
+.sf-slot small{display:block;font-size:9.5px;color:var(--mut);margin-bottom:4px}
+.sf-slot b{display:block;font-size:13px;color:var(--g);word-break:break-all;letter-spacing:1px}
+.sf-slot.canary{border-color:#2b5d6c;background:#06161b}.sf-slot.canary b{color:var(--c)}
+.sf-slot.rbp{border-color:#5f4318;background:#171005}.sf-slot.rbp b{color:var(--a)}
+.sf-slot.ret{border-color:#5b2330;background:#14070a}.sf-slot.ret b{color:#ff8495}
+.sf-slot.hit{border-color:var(--r)!important;background:#2b090f!important}.sf-slot.hit b{color:#ff5268!important}
+.sf-status{padding:10px 12px;border-radius:4px;font:13px/1.55 var(--sans);border:1px solid var(--line2);background:#07140e;color:#d6f5e2}
+.sf-status.warn{border-color:#694613;background:#1d1305;color:#ffd28c}
+.sf-status.danger{border-color:var(--r);background:#24080d;color:#ffb4bf}
+
+/* Disclaimer & Warning Box */
+.warn-box{
+  border:1px solid #6b2430;background:#120709;border-radius:5px;padding:18px 20px;
+}
+.warn-box h3{margin:0 0 8px;font-size:13px;color:#ff6e82;letter-spacing:.4px}
+.warn-box p,.warn-box li{font:13.5px/1.66 var(--sans);color:#efd3d7;margin:0 0 8px}
+.warn-box ul{margin:6px 0 0;padding-left:18px}
+.warn-box li:last-child,.warn-box p:last-child{margin-bottom:0}
+@media(max-width:960px){.hex-meta,.sf-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:720px){.hex-meta,.sf-grid{grid-template-columns:1fr}}
+
+/* Back to top button */
+#toTop{
+  position:fixed;right:20px;bottom:22px;z-index:110;
+  width:40px;height:40px;border-radius:50%;
+  border:1px solid var(--g);background:#07140e;color:var(--g);
+  font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transform:translateY(10px);
+  transition:opacity .2s,transform .2s,background .15s,color .15s;
+  box-shadow:0 8px 24px rgba(0,0,0,.6);
+}
+#toTop.show{opacity:1;pointer-events:auto;transform:translateY(0)}
+#toTop:hover{background:var(--g);color:#041008}
+
+footer{margin-top:46px;padding:20px 0 32px;border-top:1px solid var(--line);font-size:10px;color:#6c8678;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+
+@media(max-width:960px){
+  .room-view,.grid2,.art-grid,.reality-grid{grid-template-columns:1fr}
+  .m5{grid-template-columns:repeat(2,1fr)}
+  .stage.tiled{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:720px){
+  .cta{width:100%}
+  .stage{height:auto;display:grid;grid-template-columns:1fr;gap:7px;padding:7px;overflow:visible}
+  .win{position:relative!important;left:auto!important;top:auto!important;width:100%!important;height:180px!important}
+  .stage.tiled{grid-template-columns:1fr}.stage.tiled .win[data-win="6"]{grid-column:span 1}
+  .q-opts{grid-template-columns:1fr}
+  .bit-row{grid-template-columns:repeat(4,1fr)}
+  .hgrid{grid-template-columns:repeat(16,1fr)}
+  .mrow{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#workspace">
+      <span class="brand-mark">0x</span>
+      Masferd <span>// Low-Level Lab</span>
+    </a>
+    <nav class="nav" aria-label="Navigasi utama">
+      <a href="#workspace">Monitor</a>
+      <div class="dd" id="ddModul">
+        <button type="button" aria-expanded="false">Modul ▾</button>
+        <div class="dd-menu" id="menuModul"></div>
+      </div>
+      <div class="dd" id="ddLab">
+        <button type="button" aria-expanded="false">Lab ▾</button>
+        <div class="dd-menu" id="menuLab"></div>
+      </div>
+      <a href="#realita">Fakta &amp; Guna</a>
+      <a href="#peringatan">Peringatan</a>
+      <button id="speedBtn" type="button">Kecepatan: Normal</button>
+    </nav>
+    <div class="hud">
+      <span class="rank-pill" id="rankHud">Level 1 · 0 XP</span>
+      <span><i class="dot"></i> <span id="clock">--:--:--</span></span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" id="workspace">
+    <div class="hero-top">
+      <div class="hero-copy">
+        <h1>Bahasa Mesin Tidak <em>Seasing Itu</em></h1>
+        <p>Berisi 7 modul (24 materi bertahap), 7 alat praktik lokal (saklar 8-bit, CPU mini, SHA-256 asli, Bitcoin Script, endianness, hex analyzer file, dan simulasi stack frame), serta 7 jendela trace interaktif tanpa server.</p>
+      </div>
+      <div class="cta">
+        <a class="btn" href="#modul">Mulai Belajar</a>
+        <a class="btn sec" href="#lab">Buka Lab</a>
+      </div>
+    </div>
+
+    <div class="stage-shell" id="stageShell">
+      <div class="stage-bar">
+        <div class="grp">
+          <span class="live" id="liveBadge">● STREAM AKTIF</span>
+          <span id="winInfo">7/7 Jendela</span>
+          <span id="timer">00:00</span>
+        </div>
+        <div class="grp">
+          <button class="btn sm sec" id="btnPause" type="button">Pause</button>
+          <button class="btn sm sec" id="btnStack" type="button">Tumpuk</button>
+          <button class="btn sm sec" id="btnTile" type="button">Rapikan</button>
+          <button class="btn sm sec" id="btnFs" type="button">Layar Penuh</button>
+          <button class="btn sm red" id="btnFsExit" type="button">ESC / Tutup</button>
+          <button class="btn sm red" id="btnMinAll" type="button">Minimize Semua</button>
+          <button class="btn sm" id="btnOpenAll" type="button">Buka Semua</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <article class="win t-dark" data-win="0" style="left:1%;top:14px;width:36%;height:245px;z-index:11">
+          <div class="wbar"><span class="wtitle"><i class="wdot"></i>scrypt-kdf.c</span><span class="wacts"><button class="wbtn" data-act="min" title="Minimize">—</button><button class="wbtn" data-act="max" title="Perbesar">□</button></span></div>
+          <div class="wbody"><div class="wlines" id="ws0"></div></div>
+          <div class="wfoot"><span>N=16384 r=8 p=1</span><span id="wm0">MIX 0</span></div>
+        </article>
+
+        <article class="win t-white" data-win="1" style="left:29%;top:36px;width:37%;height:255px;z-index:15">
+          <div class="wbar"><span class="wtitle"><i class="wdot"></i>hex-inspector.log</span><span class="wacts"><button class="wbtn" data-act="min" title="Minimize">—</button><button class="wbtn" data-act="max" title="Perbesar">□</button></span></div>
+          <div class="wbody"><div class="wlines" id="ws1"></div></div>
+          <div class="wfoot"><span>ELF64 DUMP</span><span id="wm1">0x00401000</span></div>
+        </article>
+
+        <article class="win t-red" data-win="2" style="left:60%;top:12px;width:39%;height:260px;z-index:17">
+          <div class="wbar"><span class="wtitle"><i class="wdot"></i>crypt-alert.sec</span><span class="wacts"><button class="wbtn" data-act="min" title="Minimize">—</button><button class="wbtn" data-act="max" title="Perbesar">□</button></span></div>
+          <div class="wbody"><div class="wlines" id="ws2"></div></div>
+          <div class="wfoot"><span>SHA256D / HMAC</span><span id="wm2">N 0</span></div>
+        </article>
+
+        <article class="win t-cyan" data-win="3" style="left:3%;top:220px;width:35%;height:258px;z-index:16">
+          <div class="wbar"><span class="wtitle"><i class="wdot"></i>x86-trace.asm</span><span class="wacts"><button class="wbtn" data-act="min" title="Minimize">—</button><button class="wbtn" data-act="max" title="Perbesar">□</button></span></div>
+          <div class="wbody"><div class="wlines" id="ws3"></div></div>
+          <div class="wfoot"><span>64-BIT OPCODE</span><span id="wm3">RIP +00</span></div>
+        </article>
+
+        <article class="win t-dark" data-win="4" style="left:31%;top:248px;width:31%;height:235px;z-index:13">
+          <div class="wbar"><span class="wtitle"><i class="wdot"></i>bit-stream.bin</span><span class="wacts"><button class="wbtn" data-act="min" title="Minimize">—</button><button class="wbtn" data-act="max" title="Perbesar">□</button></span></div>
+          <div class="wbody"><div class="wlines" id="ws4"></div></div>
+          <div class="wfoot"><span>RAW 8-BIT</span><span id="wm4">0x41</span></div>
+        </article>
+
+        <article class="win t-red" data-win="5" style="left:58%;top:234px;width:32%;height:245px;z-index:18">
+          <div class="wbar"><span class="wtitle"><i class="wdot"></i>btc-script.vm</span><span class="wacts"><button class="wbtn" data-act="min" title="Minimize">—</button><button class="wbtn" data-act="max" title="Perbesar">□</button></span></div>
+          <div class="wbody"><div class="wlines" id="ws5"></div></div>
+          <div class="wfoot"><span>STACK VM</span><span id="wm5">CHECKSIG</span></div>
+        </article>
+
+        <article class="win t-amber" data-win="6" style="left:70%;top:128px;width:29%;height:225px;z-index:19">
+          <div class="wbar"><span class="wtitle"><i class="wdot"></i>sha256-miner.c</span><span class="wacts"><button class="wbtn" data-act="min" title="Minimize">—</button><button class="wbtn" data-act="max" title="Perbesar">□</button></span></div>
+          <div class="wbody"><div class="wlines" id="ws6"></div></div>
+          <div class="wfoot"><span>POW SIM</span><span id="wm6">45 MH/s</span></div>
+        </article>
+      </div>
+
+      <div class="dock" id="dock"></div>
+    </div>
+  </section>
+
+  <!-- KURIKULUM / MODUL -->
+  <section class="sec" id="modul">
+    <div class="sec-h">
+      <h2>01 // Kurikulum Dasar ke Rendah</h2>
+      <small id="roomStat">0 / 24 MATERI SELESAI</small>
+    </div>
+    <div class="rooms-grid" id="roomsGrid"></div>
+    <div class="room-view">
+      <aside class="task-list">
+        <h4 id="activeRoomTitle">DAFTAR MATERI</h4>
+        <div id="taskNav"></div>
+      </aside>
+      <article class="task-body" id="taskPanel"></article>
+    </div>
+  </section>
+
+  <!-- LAB PRAKTIK -->
+  <section class="sec" id="lab">
+    <div class="sec-h">
+      <h2>02 // Laboratorium Praktik</h2>
+      <small>BERJALAN LOKAL DI BROWSER</small>
+    </div>
+    <div class="lab-tabs" id="labTabs">
+      <button class="pill active" data-tab="bits">1. Saklar 8-Bit</button>
+      <button class="pill" data-tab="cpu">2. CPU x86 Mini</button>
+      <button class="pill" data-tab="sha">3. SHA-256 Asli</button>
+      <button class="pill" data-tab="btc">4. Bitcoin Script</button>
+      <button class="pill" data-tab="endian">5. Little-Endian</button>
+      <button class="pill" data-tab="hexfile">6. Hex Analyzer</button>
+      <button class="pill" data-tab="stack">7. Stack Frame</button>
+    </div>
+
+    <div class="lab-box">
+      <div class="lpane active" id="pane-bits">
+        <h3>Saklar 8-Bit → Angka, Hex, Huruf, dan Instruksi</h3>
+        <p>Ubah posisi saklar 0/1 di bawah. Satu pola byte yang sama tidak pernah berubah secara fisik—hanya cara program membacanya yang menentukan apakah ia angka, huruf, atau perintah CPU.</p>
+        <div class="bit-row" id="bitRow"></div>
+        <div class="row">
+          <label for="decIn" style="font-size:11px;color:var(--mut)">Desimal (0–255):</label>
+          <input id="decIn" type="number" min="0" max="255" value="65" style="width:86px">
+          <label for="chrIn" style="font-size:11px;color:var(--mut)">Huruf:</label>
+          <input id="chrIn" type="text" maxlength="1" value="A" style="width:46px;text-align:center">
+          <button class="btn sm sec" type="button" data-pb="65">0x41 'A'</button>
+          <button class="btn sm sec" type="button" data-pb="144">0x90 NOP</button>
+          <button class="btn sm sec" type="button" data-pb="195">0xC3 RET</button>
+          <button class="btn sm red" type="button" data-pb="204">0xCC INT3</button>
+        </div>
+        <div class="m5" id="byteMetrics"></div>
+      </div>
+
+      <div class="lpane" id="pane-cpu">
+        <h3>Simulator CPU Mini (Langkah per Langkah)</h3>
+        <p>Edit baris instruksi lalu tekan <b>STEP</b> untuk melihat register dan flag berubah satu per satu. Ini menyederhanakan perilaku x86 agar konsep alurnya langsung terlihat.</p>
+        <div class="row">
+          <select id="cpuPreset">
+            <option value="basic">Penjumlahan Dasar</option>
+            <option value="xor">Mengisi Nol dengan XOR</option>
+            <option value="loop">Perulangan Hitung Mundur</option>
+            <option value="stack">Menukar Nilai Lewat Stack</option>
+          </select>
+          <button class="btn sm" type="button" id="cpuStep">STEP</button>
+          <button class="btn sm sec" type="button" id="cpuRun">RUN</button>
+          <button class="btn sm red" type="button" id="cpuReset">RESET</button>
+        </div>
+        <div class="grid2">
+          <div>
+            <textarea class="cedit" id="cpuCode" spellcheck="false"></textarea>
+            <div style="font-size:10px;color:var(--mut);margin-top:5px" id="cpuNext"></div>
+          </div>
+          <div>
+            <div class="rgrid" id="regGrid"></div>
+            <div class="tout" id="cpuTrace"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lpane" id="pane-sha">
+        <h3>SHA-256 Asli &amp; Perubahan Bit</h3>
+        <p>Ini adalah fungsi SHA-256 sesungguhnya (bukan angka acak). Coba tambah satu titik atau spasi pada Input B, lalu lihat berapa banyak dari 256 bit keluarannya ikut berubah.</p>
+        <div class="row">
+          <input id="shaA" type="text" value="masferd" placeholder="Input A" style="flex:1;min-width:160px">
+          <input id="shaB" type="text" value="masferd." placeholder="Input B" style="flex:1;min-width:160px">
+        </div>
+        <div style="font-size:10px;color:var(--mut)">SHA-256(A):</div>
+        <div class="hbox" id="shaOutA"></div>
+        <div style="font-size:10px;color:var(--mut)">SHA-256(B):</div>
+        <div class="hbox" id="shaOutB" style="color:var(--c)"></div>
+        <div style="font-size:12px;color:var(--a);margin:6px 0" id="shaStat"></div>
+        <div class="hgrid" id="shaGrid"></div>
+      </div>
+
+      <div class="lpane" id="pane-btc">
+        <h3>Bitcoin Script Stack VM (Simulasi Konseptual)</h3>
+        <p>Bitcoin tidak memakai variabel seperti <code>saldo = 100</code>. Setiap koin dikunci oleh aturan tumpukan (stack) yang dieksekusi dari kiri ke kanan. Token bertanda <code>&lt;...&gt;</code> di sini bersifat simbolis.</p>
+        <div class="row">
+          <select id="btcPreset">
+            <option value="math">2 + 3 == 5 (Valid)</option>
+            <option value="dup">OP_DUP: 7 + 7 == 14</option>
+            <option value="fail">Salah Hitung (Ditolak)</option>
+            <option value="p2pkh">Alur P2PKH (Simbolis)</option>
+          </select>
+          <button class="btn sm" type="button" id="btcStep">STEP</button>
+          <button class="btn sm sec" type="button" id="btcRun">RUN</button>
+          <button class="btn sm red" type="button" id="btcReset">RESET</button>
+        </div>
+        <div class="grid2">
+          <div>
+            <textarea class="cedit" id="btcCode" spellcheck="false" style="min-height:130px"></textarea>
+            <div class="tout" id="btcLog" style="margin-top:7px"></div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--mut);margin-bottom:5px">STACK (paling atas = terakhir masuk):</div>
+            <div class="stower" id="btcStack"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lpane" id="pane-endian">
+        <h3>Little-Endian vs Big-Endian di RAM</h3>
+        <p>Masukkan angka hex 8 digit (32-bit). Perhatikan bahwa prosesor x86 dan struktur internal Bitcoin membalik urutan per <b>byte</b> (2 digit), bukan per bit.</p>
+        <div class="row">
+          <span style="font-size:11px;color:var(--mut)">0x</span>
+          <input id="endIn" type="text" maxlength="8" value="12345678" style="width:125px">
+          <button class="btn sm sec" type="button" data-pe="DEADBEEF">DEADBEEF</button>
+          <button class="btn sm sec" type="button" data-pe="00000001">00000001</button>
+          <button class="btn sm sec" type="button" data-pe="42544331">BTC1</button>
+        </div>
+        <div style="font-size:10px;color:var(--g);margin-top:8px">LITTLE-ENDIAN (x86 / x86-64 / Bitcoin internal):</div>
+        <div class="mrow" id="memL"></div>
+        <div style="font-size:10px;color:var(--c);margin-top:10px">BIG-ENDIAN (Jaringan / urutan baca manusia):</div>
+        <div class="mrow" id="memB"></div>
+      </div>
+      <div class="lpane" id="pane-hexfile">
+        <h3>Hex File Analyzer (100% Lokal di Browser)</h3>
+        <p>Pilih atau seret berkas kecil milikmu sendiri (tidak pernah diunggah ke internet dan tidak dijalankan). Menampilkan hex dump 512 byte pertama, deteksi <i>magic bytes</i>, estimasi entropi byte, dan teks ASCII yang terbaca.</p>
+        <div class="dropzone" id="hexDrop">
+          Klik di sini atau seret berkas untuk diinspeksi lokal
+          <input type="file" id="hexFileIn" style="display:none">
+        </div>
+        <div class="row">
+          <button class="btn sm sec" type="button" data-hsample="elf">Contoh: Header ELF (Linux)</button>
+          <button class="btn sm sec" type="button" data-hsample="pe">Contoh: Header MZ (Windows)</button>
+          <button class="btn sm sec" type="button" data-hsample="txt">Contoh: Teks Biasa</button>
+        </div>
+        <div class="hex-meta" id="hexMeta"></div>
+        <div class="hexdump-out" id="hexDumpOut"></div>
+        <div style="font-size:10px;color:var(--mut);margin:8px 0 4px">Strings ASCII terbaca (minimal 4 karakter):</div>
+        <div class="tout" id="hexStringsOut">(belum ada berkas)</div>
+      </div>
+
+      <div class="lpane" id="pane-stack">
+        <h3>Visualisasi Memori Meluap (Stack Frame &amp; Canary)</h3>
+        <p>Ketik karakter ke dalam buffer yang kapasitasnya hanya <b>8 byte</b>. Lihat bagaimana kelebihan input menimpa <i>stack canary</i>, <i>saved RBP</i>, hingga <i>return address</i>—semuanya murni simulasi di browser.</p>
+        <div class="row">
+          <label for="sfInput" style="font-size:11px;color:var(--mut)">Input buffer:</label>
+          <input id="sfInput" type="text" value="HALO" maxlength="40" placeholder="Ketik huruf..." style="flex:1;min-width:160px">
+          <button class="btn sm sec" type="button" id="sfCanaryBtn">Canary: ON</button>
+          <button class="btn sm sec" type="button" data-sf="HALO">Aman (4B)</button>
+          <button class="btn sm sec" type="button" data-sf="ABCDEFGH1234">Lewat Batas (12B)</button>
+          <button class="btn sm red" type="button" data-sf="AAAAAAAAAAAAAAAAAAAAAAAA">Timpa RET (24B)</button>
+        </div>
+        <div class="sf-grid" id="sfGrid"></div>
+        <div class="sf-status" id="sfStatus"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- CATATAN FAKTA & KEGUNAAN NYATA -->
+  <section class="sec" id="realita">
+    <div class="sec-h">
+      <h2>03 // Catatan Fakta &amp; Kegunaan Nyata</h2>
+      <small>DOKUMENTASI REALISTIS</small>
+    </div>
+    <div class="reality-grid">
+      <article class="real-card">
+        <h3>1. Batas waktu belajar dan apa yang wajar terasa sulit</h3>
+        <p>Dasar representasi data—biner, byte, heksadesimal, dan perbedaan alamat dengan isi RAM—biasanya dapat dipahami dalam beberapa jam latihan langsung menggunakan saklar bit dan contoh perhitungan. Bagian yang memakan waktu jauh lebih lama adalah membiasakan diri membaca alur Assembly, memahami konvensi pemanggilan fungsi, serta menelusuri isi stack dan register di debugger secara konsisten.</p>
+        <p>Hal tersebut wajar karena hampir semua bahasa pemrograman modern sengaja menyembunyikan detail perangkat keras. Ketika lapisan abstraksi itu dibuka, pembacaan alur program memang terasa lambat di awal sampai pola dasar seperti CMP/jump, loop, dan dereference pointer menjadi akrab.</p>
+      </article>
+      <article class="real-card">
+        <h3>2. Tidak perlu menghafal ratusan opcode hex</h3>
+        <p>Spesifikasi arsitektur x86-64 mencakup lebih dari seribu halaman manual teknis. Insinyur sistem dan analis keamanan pun tetap merujuk dokumentasi ketika menghadapi instruksi yang jarang muncul. Yang justru bernilai jangka panjang adalah ketepatan model mental: cara data multi-byte dibalik di little-endian, cara konteks membedakan huruf ASCII dari instruksi mesin, serta fakta bahwa register 0x41 berbeda fungsi antara mode 32-bit dan 64-bit.</p>
+        <p>Bahasa tingkat tinggi dan kerangka kerja web berubah setiap beberapa tahun. Sebaliknya, konsep bit, memori, stack, hash satu arah, dan arsitektur CPU bertahan puluhan tahun tanpa banyak perubahan mendasar.</p>
+      </article>
+      <article class="real-card">
+        <h3>3. Batasan simulasi di halaman ini</h3>
+        <p>Simulator CPU x86 Mini dan Bitcoin Script Stack VM di laboratorium ini dirancang untuk memperlihatkan alur perubahan register, flag, dan tumpukan secara jelas di dalam browser. Keduanya bukan emulator perangkat keras penuh dan tidak menggantikan alat kerja lapangan seperti GDB, WinDbg, Objdump, Radare2, atau node validasi Bitcoin sesungguhnya.</p>
+        <p>Sebaliknya, kalkulator saklar 8-bit, konversi little-endian/big-endian, dan perhitungan SHA-256 pada Lab #3 berjalan dengan rumus matematis asli secara lokal di browser sehingga hasilnya dapat diverifikasi silang dengan alat baris perintah seperti <code>sha256sum</code> atau Python <code>hashlib</code>.</p>
+      </article>
+      <article class="real-card">
+        <h3>4. Etika dan ruang lingkup pemeriksaan biner</h3>
+        <p>Pengetahuan mengenai layout memori, breakpoint <code>0xCC</code>, buffer overflow, dan pemeriksaan <code>strings</code> bersifat netral secara teknis. Nilai utamanya berada pada rekayasa perangkat lunak yang lebih aman, analisis akar kerusakan program, interoperabilitas file, dan audit defensif.</p>
+        <p>Dalam praktik kerja nyata, pemeriksaan file biner yang tidak dikenal wajib dijalankan di lingkungan terisolasi (virtual machine tanpa akses jaringan sensitif) dan hanya pada sistem atau berkas yang memang memiliki izin resmi.</p>
+      </article>
+      <article class="real-card wide">
+        <h3>5. Apa gunanya jika seluruh materi dan lab ini benar-benar dikuasai?</h3>
+        <ul class="real-list">
+          <li><strong>Membaca akar masalah crash dan bug memori:</strong> Memahami arti pesan seperti <em>segmentation fault</em>, <em>null pointer dereference</em>, dan <em>integer wrap-around</em> secara teknis alih-alih sekadar menebak dari pesan error permukaan.</li>
+          <li><strong>Inspeksi file mentah dan protokol jaringan:</strong> Mampu membuka hex dump untuk memverifikasi magic bytes (seperti <code>7F 45 4C 46</code> atau <code>4D 5A</code>), membedakan urutan byte little-endian dan big-endian, serta membaca struktur header data secara akurat.</li>
+          <li><strong>Menulis perangkat lunak yang lebih efisien:</strong> Mengerti mengapa akses register dan cache jauh lebih cepat daripada RAM, mengapa operasi seperti <code>xor eax, eax</code> lebih ringkas di level mesin, dan kapan kapasitas tipe data berisiko meluap.</li>
+          <li><strong>Dasar analisis keamanan dan reverse engineering defensif:</strong> Memiliki pijakan yang benar sebelum mempelajari debugger sungguhan, disassembler, pengecekan batas buffer, dan cara memitigasi celah memori.</li>
+          <li><strong>Memahami fondasi kriptografi dan Bitcoin tanpa mitos:</strong> Dapat membuktikan sendiri efek avalanche SHA-256, mengerti alasan algoritma <code>scrypt</code> menuntut memori RAM besar, serta memahami mekanisme validasi transaksi berbasis stack pada Bitcoin Script.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+
+  <!-- DISCLAIMER & PERINGATAN -->
+  <section class="sec" id="peringatan">
+    <div class="sec-h">
+      <h2>04 // Disclaimer &amp; Peringatan Penggunaan</h2>
+      <small>BATASAN &amp; TANGGUNG JAWAB</small>
+    </div>
+    <div class="warn-box">
+      <h3>Harap dibaca sebelum mempraktikkan materi di luar halaman ini</h3>
+      <p><strong>Masferd // Low-Level Lab</strong> dibuat semata-mata untuk tujuan pembelajaran, pemahaman arsitektur komputer, rekayasa perangkat lunak, serta audit keamanan secara defensif.</p>
+      <ul>
+        <li><strong>Pemrosesan lokal:</strong> Seluruh alat praktik di halaman ini—termasuk <em>Hex File Analyzer</em> dan <em>SHA-256</em>—berjalan sepenuhnya di dalam browser milikmu tanpa mengirim data ke server eksternal.</li>
+        <li><strong>Bukan alat berbahaya &amp; bukan pengganti tools profesional:</strong> Simulator CPU dan Stack Frame hanya menyederhanakan konsep. Untuk analisis nyata, gunakan lingkungan laboratorium terisolasi (seperti VM lokal) dan alat standar industri.</li>
+        <li><strong>Dilarang menyalahgunakan:</strong> Jangan pernah menguji teknik inspeksi biner, eksploitasi memori, atau pemeriksaan keamanan pada perangkat, jaringan, akun, maupun berkas milik pihak lain tanpa izin tertulis yang sah. Segala bentuk penyalahgunaan berada sepenuhnya di luar tanggung jawab pembuat halaman ini.</li>
+        <li><strong>Kehati-hatian terhadap berkas asing:</strong> Jika menggunakan <em>Hex Analyzer</em> untuk memeriksa berkas milikmu sendiri, pastikan kamu tidak langsung mengeksekusi berkas yang tidak diketahui sumbernya di komputer utama.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <span>Masferd // Low-Level Lab</span>
+    <span>Berjalan lokal di browser. Tekan Esc atau tombol Tutup saat dalam mode layar penuh.</span>
+  </footer>
+</main>
+<div class="fs-esc-bar">
+  <button type="button" class="esc-chip" id="escFloatBtn">ESC · Tutup Layar Penuh</button>
+</div>
+
+<button id="toTop" type="button" aria-label="Kembali ke atas" title="Kembali ke atas">↑</button>
+
+<script>
+// ===== BACKGROUND MATRIX (RINGAN, ~14 FPS, BERHENTI SAAT HIDDEN) =====
+const mC = document.getElementById('matrix'), mX = mC.getContext('2d');
+let mD = [], mCols = 0; const mF = 14, mG = '01ABCDEF∑λ';
+function mRes(){ mC.width = innerWidth; mC.height = innerHeight; mCols = Math.floor(mC.width/mF); mD = Array(mCols).fill(0).map(()=> (Math.random()*30)|0); }
+addEventListener('resize', mRes); mRes();
+let paused = false, lastM = 0;
+function drawM(ts){
+  if (!paused && !document.hidden && ts - lastM > 72) {
+    lastM = ts;
+    mX.fillStyle = 'rgba(4,7,6,0.16)';
+    mX.fillRect(0,0,mC.width,mC.height);
+    mX.font = mF + 'px monospace';
+    for (let i = 0; i < mD.length; i += 2) {
+      mX.fillStyle = Math.random() > .94 ? '#caffde' : '#1b8a4d';
+      mX.fillText(mG[(Math.random()*mG.length)|0], i*mF, mD[i]*mF);
+      if (mD[i]*mF > mC.height && Math.random() > .965) mD[i] = 0;
+      mD[i]++;
+    }
+  }
+  requestAnimationFrame(drawM);
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(drawM);
+
+// Clock & Back to top
+const clk = () => document.getElementById('clock').textContent = new Date().toLocaleTimeString('id-ID',{hour12:false});
+clk(); setInterval(clk, 1000);
+const toTop = document.getElementById('toTop');
+addEventListener('scroll', () => { toTop.classList.toggle('show', scrollY > 360); }, {passive:true});
+toTop.addEventListener('click', () => scrollTo({top:0, behavior:'smooth'}));
+
+// ===== 7 JENDELA KODE LIVE =====
+const HX = '0123456789abcdef';
+const rH = n => { let s=''; for(let i=0;i<n;i++) s += HX[(Math.random()*16)|0]; return s; };
+const rB = () => { let s=''; for(let i=0;i<8;i++) s += (Math.random()>.5?'1':'0'); return s; };
+const winEls = Array.from({length:7}, (_,i) => document.getElementById('ws'+i));
+const winWraps = Array.from(document.querySelectorAll('.win'));
+const wBuf = Array.from({length:7}, () => []);
+let tick = 0, t0 = Date.now(), tickMs = 230, loopId = null;
+
+function mkLine(i){
+  tick++;
+  switch(i){
+    case 0: return [
+      `<span class="hg">scrypt_kdf</span>(pw,<span class="hc">0x${rH(6)}</span>,N=16384)`,
+      `<span class="hm">salsa20/8</span> x[${tick&15}]^=<span class="hg">rotl</span>(x[${(tick+3)&15}],${[7,9,13,18][tick&3]})`,
+      `<span class="hc">ROMix</span> V[${(tick*41)&16383}]&lt;-BlockMix(${rH(10)})`,
+      `<span class="hp">PBKDF2</span> dk=<span class="hg">${rH(22)}</span>`
+    ][(Math.random()*4)|0];
+    case 1: {
+      const a = (0x401000 + ((tick*16)&0xfff)).toString(16).toUpperCase().padStart(8,'0');
+      const bs = Array.from({length:6},()=>rH(2).toUpperCase()).join(' ');
+      return `<span class="hc">${a}</span> ${Math.random()>.72?`<span class="hr">${bs}</span>`:bs} <span class="hm">|${['ELF64','scrypt','BTCtx','mov..'][tick&3]}|</span>`;
+    }
+    case 2: return [
+      `<span class="hr">[SCAN]</span> n=${(tick*9973)>>>0} <span class="hw">${rH(14)}</span>`,
+      `<span class="hr">sha256d</span>(hdr)=&gt;<span class="hw">${rH(20)}</span>`,
+      `<span class="hr">HMAC</span> mismatch @ <span class="ho">0x${rH(6)}</span>`,
+      `<span class="hr">target</span>&lt;0000ffff.. <span class="ho">RETRY</span>`
+    ][(Math.random()*4)|0];
+    case 3: {
+      const op = [['48 89 E5','mov rbp,rsp'],['B8 05 00','mov eax,5'],['31 C9   ','xor ecx,ecx'],['01 D8   ','add eax,ebx'],['39 C8   ','cmp eax,ecx'],['75 EC   ','jne -0x14'],['C3      ','ret']][(Math.random()*7)|0];
+      return `<span class="hm">${(0x401000+(tick*3&255)).toString(16)}</span> <span class="ho">${op[0]}</span> <span class="hc">${op[1]}</span>`;
+    }
+    case 4: {
+      const b1=rB(), v=parseInt(b1,2), ch=(v>=32&&v<=126)?String.fromCharCode(v):'.';
+      return `<span class="hg">${b1}</span> <span class="hc">${rB()}</span> <span class="ho">${v.toString(16).toUpperCase().padStart(2,'0')}</span> '${ch}'`;
+    }
+    case 5: return [
+      `<span class="hr">OP_DUP</span>        dup_top`,
+      `<span class="ho">OP_HASH160</span>    ${rH(14)}`,
+      `<span class="hr">OP_EQUALVERIFY</span> <span class="hw">${Math.random()>.2?'PASS':'FAIL'}</span>`,
+      `<span class="hg">OP_CHECKSIG</span>   sig=71B`
+    ][(Math.random()*4)|0];
+    default: return `<span class="ho">nonce=${((tick*131071)>>>0).toString().padStart(8,'0')}</span> <span class="hw">000${rH(13)}</span>`;
+  }
+}
+
+function stepAll(){
+  if (paused || document.hidden) return;
+  for (let i = 0; i < 7; i++) {
+    if (winWraps[i].classList.contains('minimized')) continue;
+    wBuf[i].push(mkLine(i));
+    if (wBuf[i].length > 13) wBuf[i].shift();
+    winEls[i].innerHTML = wBuf[i].join('\n');
+  }
+  document.getElementById('wm0').textContent = 'MIX '+tick;
+  document.getElementById('wm2').textContent = 'N '+(tick*37);
+  document.getElementById('wm3').textContent = 'RIP +'+(tick*3&255).toString(16);
+  document.getElementById('wm4').textContent = '0x'+rH(2).toUpperCase();
+  document.getElementById('wm6').textContent = (42 + (tick%9)) + ' MH/s';
+  const s = Math.floor((Date.now()-t0)/1000);
+  document.getElementById('timer').textContent = String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+for (let k=0;k<9;k++) stepAll();
+function startLoop(){ if (loopId) clearInterval(loopId); loopId = setInterval(stepAll, tickMs); }
+startLoop();
+
+const speedBtn = document.getElementById('speedBtn');
+speedBtn.addEventListener('click', () => {
+  tickMs = tickMs === 230 ? 110 : (tickMs === 110 ? 520 : 230);
+  speedBtn.textContent = tickMs === 110 ? 'Kecepatan: Cepat' : (tickMs === 230 ? 'Kecepatan: Normal' : 'Kecepatan: Pelan');
+  startLoop();
+});
+
+const wMeta = [
+  ['scrypt-kdf.c','#5cff98'],['hex-inspector.log','#f2f5f3'],['crypt-alert.sec','#ff3e56'],
+  ['x86-trace.asm','#4ce2ff'],['bit-stream.bin','#5cff98'],['btc-script.vm','#ff3e56'],['sha256-miner.c','#ffb444']
+];
+const defPos = [
+  {l:'1%',t:'14px',w:'36%',h:'245px',z:11},{l:'29%',t:'36px',w:'37%',h:'255px',z:15},
+  {l:'60%',t:'12px',w:'39%',h:'260px',z:17},{l:'3%',t:'220px',w:'35%',h:'258px',z:16},
+  {l:'31%',t:'248px',w:'31%',h:'235px',z:13},{l:'58%',t:'234px',w:'32%',h:'245px',z:18},
+  {l:'70%',t:'128px',w:'29%',h:'225px',z:19}
+];
+const stage = document.getElementById('stage'), dock = document.getElementById('dock');
+let topZ = 22, foc = 6;
+function renderDock(){
+  const on = winWraps.filter(w => !w.classList.contains('minimized')).length;
+  document.getElementById('winInfo').textContent = on + '/7 Jendela';
+  dock.innerHTML = '<span class="dock-lbl">TAB:</span>' + wMeta.map(([name,col],i) => {
+    const min = winWraps[i].classList.contains('minimized');
+    return `<button type="button" class="dtab ${min?'min':''} ${foc===i&&!min?'active':''}" data-d="${i}"><span class="sw" style="background:${col}"></span>${name}${min?' (min)':''}</button>`;
+  }).join('');
+  dock.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.d, w = winWraps[i];
+    if (w.classList.contains('minimized')) { w.classList.remove('minimized'); focusW(i); }
+    else if (foc === i && !stage.classList.contains('tiled')) { w.classList.add('minimized'); renderDock(); }
+    else focusW(i);
+  }));
+}
+function focusW(i){
+  foc = i;
+  winWraps.forEach((w,idx) => { w.classList.toggle('focused', idx===i); if (idx===i) w.style.zIndex = ++topZ; });
+  renderDock();
+}
+winWraps.forEach((w,i) => {
+  w.addEventListener('pointerdown', () => focusW(i));
+  w.querySelector('[data-act="min"]').addEventListener('click', e => { e.stopPropagation(); w.classList.remove('maximized'); w.classList.add('minimized'); renderDock(); syncEscState(); });
+  w.querySelector('[data-act="max"]').addEventListener('click', e => {
+    e.stopPropagation();
+    if (w.classList.contains('maximized')) w.classList.remove('maximized');
+    else { winWraps.forEach(x => x.classList.remove('maximized')); w.classList.add('maximized'); focusW(i); }
+    syncEscState();
+  });
+  const bar = w.querySelector('.wbar');
+  bar.addEventListener('pointerdown', e => {
+    if (e.target.closest('.wbtn') || stage.classList.contains('tiled') || w.classList.contains('maximized') || innerWidth <= 720) return;
+    focusW(i);
+    const sr = stage.getBoundingClientRect(), wr = w.getBoundingClientRect();
+    const ox = e.clientX - wr.left, oy = e.clientY - wr.top;
+    bar.setPointerCapture(e.pointerId);
+    const mv = ev => {
+      w.style.left = Math.max(-wr.width+90, Math.min(sr.width-90, ev.clientX-sr.left-ox)) + 'px';
+      w.style.top = Math.max(0, Math.min(sr.height-30, ev.clientY-sr.top-oy)) + 'px';
+    };
+    const up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); };
+    bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up);
+  });
+});
+document.getElementById('btnPause').addEventListener('click', e => {
+  paused = !paused; e.target.textContent = paused ? 'Resume' : 'Pause';
+  const lb = document.getElementById('liveBadge'); lb.classList.toggle('paused', paused);
+  lb.textContent = paused ? '❚❚ PAUSED' : '● STREAM AKTIF';
+});
+document.getElementById('btnTile').addEventListener('click', () => { stage.classList.add('tiled'); winWraps.forEach(w => w.classList.remove('maximized','minimized')); renderDock(); });
+document.getElementById('btnStack').addEventListener('click', () => {
+  stage.classList.remove('tiled');
+  winWraps.forEach((w,i) => { const p = defPos[i]; w.classList.remove('maximized','minimized'); w.style.left=p.l; w.style.top=p.t; w.style.width=p.w; w.style.height=p.h; w.style.zIndex=p.z; });
+  topZ = 22; focusW(6);
+});
+document.getElementById('btnMinAll').addEventListener('click', () => { winWraps.forEach(w => { w.classList.remove('maximized'); w.classList.add('minimized'); }); renderDock(); });
+document.getElementById('btnOpenAll').addEventListener('click', () => { winWraps.forEach(w => w.classList.remove('minimized')); renderDock(); });
+renderDock();
+
+// ===== FULLSCREEN & ESCAPE SUPPORT (DESKTOP + MOBILE) =====
+const stageShell = document.getElementById('stageShell');
+const escFloatBtn = document.getElementById('escFloatBtn');
+function syncEscState(){
+  const isFs = stageShell.classList.contains('fs-mode');
+  const hasMax = winWraps.some(w => w.classList.contains('maximized'));
+  document.body.classList.toggle('has-fs', isFs);
+  document.body.classList.toggle('has-max', hasMax);
+  document.body.style.overflow = isFs ? 'hidden' : '';
+  if (isFs) escFloatBtn.textContent = 'ESC · Tutup Layar Penuh';
+  else if (hasMax) escFloatBtn.textContent = 'ESC · Tutup Jendela';
+}
+function enterFs(){
+  stageShell.classList.add('fs-mode');
+  try { if (stageShell.requestFullscreen) stageShell.requestFullscreen().catch(()=>{}); } catch(_){}
+  syncEscState();
+}
+function exitFs(){
+  stageShell.classList.remove('fs-mode');
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{}); } catch(_){}
+  winWraps.forEach(x => x.classList.remove('maximized'));
+  syncEscState();
+}
+document.getElementById('btnFs').addEventListener('click', enterFs);
+document.getElementById('btnFsExit').addEventListener('click', exitFs);
+escFloatBtn.addEventListener('click', () => {
+  if (winWraps.some(w => w.classList.contains('maximized')) && !stageShell.classList.contains('fs-mode')) {
+    winWraps.forEach(x => x.classList.remove('maximized'));
+    syncEscState();
+  } else {
+    exitFs();
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && stageShell.classList.contains('fs-mode')) {
+    stageShell.classList.remove('fs-mode');
+    syncEscState();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeAllDd();
+    if (winWraps.some(w => w.classList.contains('maximized'))) {
+      winWraps.forEach(x => x.classList.remove('maximized'));
+      syncEscState();
+    } else if (stageShell.classList.contains('fs-mode')) {
+      exitFs();
+    }
+  }
+});
+
+// ===== KURIKULUM (7 MODUL, 24 MATERI JELAS & BERTAHAP) =====
+const rooms = [
+  {id:0, code:'MODUL 01', name:'Saklar & Bilangan Mesin', lvl:'DASAR', lc:'', desc:'Bagaimana lampu mati-nyala berubah menjadi angka, huruf, dan file.', use:'Membaca biner dan hex tanpa menebak.'},
+  {id:1, code:'MODUL 02', name:'Cara Kerja CPU & RAM', lvl:'DASAR', lc:'', desc:'Perjalanan satu instruksi dari memori sampai dihitung prosesor.', use:'Paham alasan program cepat, lambat, atau crash.'},
+  {id:2, code:'MODUL 03', name:'Bahasa Mesin Asli', lvl:'MENENGAH', lc:'mid', desc:'Membaca opcode, urutan byte terbalik (endianness), dan isi file binary.', use:'Mengenali jenis file & membaca hex dump.'},
+  {id:3, code:'MODUL 04', name:'Assembly Dasar', lvl:'MENENGAH', lc:'mid', desc:'MOV, ADD, XOR, perbandingan, percabangan, stack, dan pointer.', use:'Membaca logika program di tingkat paling bawah.'},
+  {id:4, code:'MODUL 05', name:'Compiler, OS & Debugger', lvl:'MENENGAH', lc:'mid', desc:'Jembatan dari teks kode manusia ke file yang bisa dijalankan.', use:'Tahu cara kerja breakpoint dan syscall.'},
+  {id:5, code:'MODUL 06', name:'Keamanan Memori', lvl:'LANJUT', lc:'hard', desc:'Batas buffer, angka yang meluap kembali ke nol, dan audit awal file.', use:'Menghindari bug memori yang sering dieksploitasi.'},
+  {id:6, code:'MODUL 07', name:'Kriptografi & Bitcoin', lvl:'LANJUT', lc:'hard', desc:'SHA-256, scrypt, dan cara transaksi Bitcoin memverifikasi kepemilikan.', use:'Memahami validasi transaksi tanpa bank.'}
+];
+
+// [room, title, guna, penjelasan_jelas, analogi, code, fakta, labTab, q, opts[], ans, exp]
+const tasks = [
+  [0,'Komputer Hanya Mengikuti Daftar Perintah','Supaya kamu berhenti menganggap komputer "pintar". Saat program rusak, kamu akan langsung mencari baris instruksi yang keliru.','Komputer adalah mesin listrik yang tidak bisa menebak. Ia hanya membaca satu perintah sederhana, menjalankannya, lalu lanjut ke perintah berikutnya. Kecepatannya luar biasa—miliaran langkah per detik—sehingga dari luar terlihat seperti sedang berpikir. Padahal ia cuma patuh 100% pada instruksi yang diberikan.','Bayangkan seseorang yang benar-benar tidak punya inisiatif sendiri. Kalau kamu menulis "masak mie" tanpa menulis "buka bungkus plastiknya dulu", ia akan merebus plastiknya juga.','Kamu tekan tombol A\n  -> keyboard mengirim sinyal angka 65\n  -> CPU menyalin angka itu ke memori\n  -> layar menggambar bentuk huruf "A"','Hampir semua masalah di komputer berasal dari instruksi manusia yang kurang lengkap atau data yang tidak diduga, bukan karena komputer sedang bingung.','bits','Mengapa komputer bisa terlihat seperti "berpikir cepat"?',['Ia punya perasaan sendiri','Ia menjalankan instruksi sederhana dalam kecepatan sangat tinggi','Ia menebak maksud penggunanya','Ia terhubung ke satelit setiap detik'],1,'Komputer hanya mengulang perintah sangat sederhana miliaran kali per detik.'],
+  [0,'Bit: Satu Saklar (0 atau 1)','Ini adalah batu bata paling dasar untuk memahami ukuran file, kecepatan internet, dan keamanan sandi.','Kata "bit" adalah singkatan dari binary digit. Nilainya hanya ada dua kemungkinan: 0 atau 1. Di dalam chip prosesor, jutaan saklar mikroskopis (transistor) menyala dan mati. Menyala diartikan 1, mati diartikan 0. Kalau kamu punya 2 saklar, kombinasinya jadi 4 (00, 01, 10, 11). Kalau punya 3 saklar, kombinasinya jadi 8.','Pikirkan saklar lampu di kamar. Posisi mati kita beri nama 0, posisi nyala kita beri nama 1. Satu saklar cuma bisa memberi 2 pesan: mati atau nyala.','1 saklar (1 bit) = 2 kemungkinan: 0, 1\n2 saklar (2 bit) = 4 kemungkinan: 00, 01, 10, 11\n3 saklar (3 bit) = 8 kemungkinan: 000 .. 111\nRumus: 2 pangkat jumlah bit','Komputer memakai 2 keadaan (0 dan 1) bukan karena lebih canggih dari 10 angka, melainkan karena sinyal listrik nyala/mati jauh lebih tahan gangguan daripada membedakan 10 tingkat voltase.','bits','Jika kamu memiliki 3 bit, ada berapa pola berbeda yang bisa dibentuk?',['3 pola','6 pola','8 pola','9 pola'],2,'Setiap bit menggandakan jumlah kemungkinan: 2 × 2 × 2 = 8 pola.'],
+  [0,'Byte & Cara Menghitung Biner','Kamu bisa langsung menerjemahkan angka biner 8-bit menjadi angka biasa tanpa menghafal tabel.','Delapan bit yang digabung disebut 1 byte. Karena setiap bit punya 2 pilihan, 1 byte bisa membentuk 256 pola berbeda (mulai dari angka 0 sampai 255). Cara membacanya mudah: dari kanan ke kiri, setiap posisi bernilai dua kali lipat dari sebelumnya (1, 2, 4, 8, 16, 32, 64, 128). Kamu cukup menjumlahkan posisi yang berisi angka 1.','Bayangkan kamu punya 8 batu timbangan seberat 1, 2, 4, 8, 16, 32, 64, dan 128 kg. Untuk membuat berat 13 kg, kamu cukup menaruh batu 8 kg, 4 kg, dan 1 kg (8 + 4 + 1 = 13).','Posisi bobot : 128  64  32  16   8   4   2   1\nAngka biner  :   0   0   0   0   1   1   0   1\nJumlahkan    : 8 + 4 + 1 = 13','Angka paling besar pada 1 byte tanpa tanda adalah 255, bukan 256. Alasannya sederhana: angka 0 juga ikut memakai salah satu pola (00000000).','bits','Berapa nilai desimal dari biner 00001010?',['8','10','12','20'],1,'Angka 1 berada pada bobot 8 dan 2. Jadi 8 + 2 = 10.'],
+  [0,'Heksadesimal: Cara Singkat Menulis Biner','Wajib saat membaca kode warna (#FF0000), alamat memori (0x401000), dan isi file di hex editor.','Membaca deretan panjang seperti 0100000110111110 membuat mata cepat lelah. Heksadesimal (biasa disingkat hex) memecah 8 bit menjadi dua bagian (masing-masing 4 bit), lalu menulis tiap 4 bit dengan satu simbol: 0–9, lalu A (10), B (11), C (12), D (13), E (14), F (15).','Seperti menulis nomor telepon dengan dikelompokkan agar tidak salah ketik. Empat angka biner diringkas menjadi satu huruf atau angka.','0000 = 0   0101 = 5   1010 = A (10)   1111 = F (15)\nContoh: 0100 0001\n        0100 = 4, 0001 = 1  -->  0x41','Awalan "0x" di depan angka adalah penanda bagi programmer agar tidak tertukar antara angka biasa 10 (sepuluh) dan hex 0x10 (yang nilainya enam belas).','bits','Berapa digit hex yang dibutuhkan untuk menulis tepat 1 byte (8 bit)?',['1 digit','2 digit','4 digit','8 digit'],1,'Satu digit hex mewakili 4 bit, sehingga 8 bit selalu ditulis dengan 2 digit hex (00 sampai FF).'],
+
+  [1,'Tiga Langkah Kerja CPU','Membantu kamu membayangkan apa yang terjadi di dalam prosesor setiap kali sebuah aplikasi berjalan.','CPU bekerja dalam putaran sederhana yang diulang terus-menerus: Fetch (ambil satu perintah dari RAM), Decode (pahami jenis perintah dan angka yang dipakai), lalu Execute (jalankan perintah tersebut). Selesai satu, lanjut ke alamat berikutnya.','Seperti kasir: ia mengambil nota pesanan dari meja (Fetch), membaca apa yang dipesan (Decode), lalu menyiapkan pesanan itu (Execute).','1. FETCH   -> Ambil instruksi dari alamat RIP\n2. DECODE  -> Baca: "oh, ini perintah tambah"\n3. EXECUTE -> Hitung di unit ALU, simpan hasilnya','Prosesor modern memakai banyak trik paralel agar jauh lebih cepat (pipeline, cache, branch prediction), tapi kerangka Fetch–Decode–Execute tetap menjadi inti dasarnya.','cpu','Manakah urutan siklus kerja dasar CPU yang tepat?',['Execute → Fetch → Decode','Decode → Execute → Fetch','Fetch → Decode → Execute','Simpan → Hapus → Ulang'],2,'CPU selalu mengambil instruksi dulu, memahaminya, baru menjalankannya.'],
+  [1,'Register: Meja Kerja di Dalam CPU','Menjelaskan kenapa struktur kode dan penggunaan memori sangat memengaruhi kecepatan program.','CPU punya ruang simpan sangat kecil namun luar biasa cepat yang disebut register. Setiap kali CPU perlu menghitung dua angka, angka itu harus ditaruh di register terlebih dahulu—bukan dihitung langsung dari jauh di RAM.','Bayangkan koki di dapur. Gudang besar di belakang adalah RAM (kapasitas besar tapi jauh). Talenan di depan mata adalah register (kecil tapi langsung dijangkau tangan).','Pada x86-64:\nRAX (64-bit) = seluruh laci\nEAX (32-bit) = setengah bagian bawah laci\nAX  (16-bit) = seperempat bawah\nAL  (8-bit)  = 1 byte paling ujung','Akses register biasanya di bawah 1 nanodetik, sementara mengambil data dari RAM puluhan hingga ratusan kali lebih lambat. Itulah sebabnya prosesor menaruh cache L1/L2/L3 di antara keduanya.','cpu','Mengapa CPU memakai register padahal ukuran RAM jauh lebih besar?',['RAM tidak bisa menyimpan angka','Akses register jauh lebih cepat daripada RAM','RAM hanya untuk video','Register bekerja tanpa listrik'],1,'Karena berada langsung di dalam chip CPU, register bisa dibaca jauh lebih cepat dibanding RAM.'],
+  [1,'RAM: Beda Alamat dan Isi','Pondasi utama agar kamu tidak bingung saat nanti belajar pointer, bahasa C, atau bug memori.','RAM bisa dibayangkan sebagai deretan jutaan loker kecil yang masing-masing menampung 1 byte. Setiap loker punya nomor unik yang disebut ALAMAT (misalnya 0x1000). Data yang disimpan di dalam loker disebut ISI (misalnya angka 65 atau huruf "A"). Jangan pernah menyamakan keduanya.','Nomor rumah "Jl. Anggrek No. 12" adalah alamat. Orang yang tinggal di dalamnya adalah isi. Mengganti orang di dalam rumah tidak mengubah nomor rumahnya.','Alamat 0x1000  -->  isi: 0x41 ("A")\nAlamat 0x1001  -->  isi: 0x42 ("B")\nAlamat 0x1002  -->  isi: 0x43 ("C")','Banyak kerentanan keamanan terjadi ketika sebuah program salah mengira angka data biasa (isi) sebagai nomor loker (alamat) yang harus dituju.','endian','Pernyataan mana yang benar tentang RAM?',['Alamat dan isi adalah benda yang sama','Alamat menunjuk loker, isi adalah data di dalamnya','RAM hanya menyimpan teks','Satu alamat RAM menyimpan 1 GB'],1,'Memisahkan konsep alamat dan isi adalah langkah terpenting sebelum mempelajari pointer.'],
+
+  [2,'Opcode & Operand','Membantu kamu melihat bagaimana kalimat perintah seperti "MOV EAX, 5" diterjemahkan menjadi deretan byte.','Setiap perintah bahasa mesin punya dua bagian utama: opcode (kata kerja yang menentukan apa yang dilakukan) dan operand (objek atau angka yang dikerjakan). Assembler mengubah nama-nama yang enak dibaca manusia itu menjadi kode byte yang dipahami CPU.','Pada kalimat "Tambahkan 3 ke laci EAX": "Tambahkan" adalah opcode, sedangkan "3" dan "EAX" adalah operand.','Assembly : MOV   EAX,  5\nPeran    : [OP]  [DST] [SRC]\nMesin    : B8    05 00 00 00  (5 byte)','Pada prosesor x86, panjang satu instruksi tidak seragam. Perintah diam (NOP) cuma 1 byte (0x90), sedangkan instruksi rumit bisa mencapai 15 byte.','cpu','Pada instruksi "ADD EAX, 3", bagian mana yang merupakan opcode?',['EAX','3','ADD','EAX dan 3'],2,'ADD menentukan jenis operasi (penjumlahan), sehingga ADD adalah opcode.'],
+  [2,'Satu Byte, Banyak Arti (Termasuk x86-32 vs x86-64)','Membuka cara pandang penting saat menganalisis file mentah: jangan menebak arti byte tanpa tahu konteksnya.','Nilai byte 0x41 (01000001) tidak memiliki stiker "saya huruf" atau "saya perintah". Jika dibuka oleh editor teks, ia muncul sebagai huruf A. Jika dihitung sebagai angka biasa, ia bernilai 65. Jika dieksekusi oleh CPU sebagai instruksi, artinya bahkan berbeda antara mode 32-bit dan 64-bit!','Kertas bertuliskan "41" bisa berarti nomor antrean di bank, usia seseorang, atau kode sandi ruang arsip. Arti sebenarnya bergantung pada siapa yang membacanya.','Byte 0x41:\n- Sebagai angka unsigned : 65\n- Sebagai teks ASCII     : "A"\n- Di CPU x86 mode 32-bit : INC ECX\n- Di CPU x86 mode 64-bit : REX.B prefix (bukan INC!)','Banyak panduan pemula keliru menyebut 0x41 selalu berarti INC ECX. Faktanya di mode 64-bit modern, rentang 0x40–0x4F dialihfungsikan menjadi awalan (prefix) REX untuk mengakses register tambahan.','bits','Apa yang menentukan arti sebenarnya dari byte 0x41 di dalam komputer?',['Bentuk fisik saklarnya','Konteks dan mode program/CPU yang membacanya','Ukuran layar monitor','Merk kabel USB'],1,'Semua hal di memori hanyalah pola 0 dan 1; konteks pembacaanlah yang memberi makna.'],
+  [2,'Little-Endian: Kenapa Byte Terlihat Terbalik','Supaya kamu tidak bingung saat melihat angka multi-byte di hex dump atau data blok Bitcoin.','Ketika menyimpan angka besar yang butuh 4 byte (misalnya 0x12345678), manusia terbiasa menulis 12 di kiri lalu 78 di kanan. Namun prosesor x86 dan protokol Bitcoin menyimpannya dari byte PALING KECIL dulu di alamat terendah: 78, 56, 34, 12. Urutan ini disebut little-endian.','Seperti menulis tanggal dengan urutan hari dulu (30-12-2026), bukan tahun dulu (2026-12-30). Angkanya sama, hanya cara menaruhnya yang berbeda.','Angka 32-bit : 0x12345678\nDi RAM +0    : 78\nDi RAM +1    : 56\nDi RAM +2    : 34\nDi RAM +3    : 12','Yang dibalik hanyalah urutan BYTE (per dua digit hex). Urutan BIT di dalam satu byte tetap sama.','endian','Bagaimana angka 0xDEADBEEF disimpan dalam RAM little-endian?',['DE AD BE EF','EF BE AD DE','ED DA EB FE','FE EB AD DE'],1,'Pisahkan menjadi 4 byte (DE, AD, BE, EF) lalu balik urutannya menjadi EF BE AD DE.'],
+  [2,'Hex Dump & Magic Bytes','Kamu bisa mengecek jenis asli sebuah file bahkan jika seseorang mengganti ekstensinya menjadi .txt atau .jpg.','Hex dump adalah tampilan isi asli sebuah file dalam tiga kolom: nomor posisi (kiri), deretan byte hex (tengah), dan terjemahan huruf ASCII yang bisa dibaca (kanan). Beberapa byte paling awal file biasanya menjadi tanda pengenal jenis file (magic bytes).','Seperti segel pabrik di mulut kardus. Walau tulisan spidol di luar kardus diubah jadi "Baju", segel pabriknya tetap menunjukkan isi sebenarnya.','00000000  7F 45 4C 46 02 01 01 00  |.ELF....|\n00000000  4D 5A 90 00 03 00 00 00  |MZ......|','Empat byte awal 7F 45 4C 46 (.ELF) menandai executable Linux. Dua byte awal 4D 5A (MZ) menandai file program Windows (.exe).','hexfile','Tanda awal byte 7F 45 4C 46 milik jenis file apa?',['Audio MP3','Program executable ELF (Linux)','Dokumen Word','Foto PNG'],1,'Byte 0x45 0x4C 0x46 dalam ASCII diterjemahkan menjadi huruf E, L, F.'],
+
+  [3,'MOV, ADD, SUB, dan Trik XOR','Empat instruksi ini sudah cukup untuk membaca sebagian besar alur hitung dasar dalam program Assembly.','MOV sebenarnya menyalin nilai dari kanan ke kiri (nilai di sumber tidak hilang). ADD dan SUB melakukan penjumlahan serta pengurangan. Uniknya, programmer dan compiler hampir selalu memakai XOR EAX, EAX untuk mengubah isi register menjadi 0.','MOV itu seperti copy-paste, bukan cut-paste. Sedangkan XOR dengan diri sendiri selalu menghasilkan 0 karena setiap bit yang dibandingkan sama persis.','MOV EAX, 5    ; EAX sekarang 5\nADD EAX, 3    ; EAX sekarang 8\nSUB EAX, 2    ; EAX sekarang 6\nXOR EAX, EAX  ; EAX sekarang 0 (cuma 2 byte!)','Alasan compiler memilih `xor eax, eax` bukan gaya: kodenya cuma 2 byte (31 C0), sedangkan `mov eax, 0` butuh 5 byte (B8 00 00 00 00). Di x86-64, ini juga otomatis meng-nolkan seluruh register RAX 64-bit.','cpu','Mengapa compiler modern sering menulis XOR EAX, EAX untuk mengisi nol?',['Agar file jadi terenkripsi','Karena encodingnya lebih pendek dan efisien dibanding MOV EAX, 0','Untuk menghapus hard disk','Agar nilai berubah menjadi 1'],1,'Hasil XOR nilai dengan dirinya sendiri selalu 0, dan kodenya jauh lebih ringkas.'],
+  [3,'CMP, Flags, dan Percabangan IF','Memahami bagaimana mesin bisa memilih jalur berbeda (IF/ELSE) hanya dengan operasi pengurangan.','CPU tidak punya blok teks "if (a == b)". Sebagai gantinya, ia memakai CMP untuk mengurangi A dengan B secara diam-diam (hasil angkanya dibuang), lalu menyalakan bendera status (Flags). Jika hasilnya nol, Zero Flag (ZF) berubah jadi 1. Instruksi JE atau JNE kemudian membaca bendera itu.','Seperti membandingkan tinggi dua orang dengan melihat selisihnya. Jika selisihnya 0 cm, kamu langsung tahu tinggi mereka sama tanpa perlu menyimpan angka selisihnya.','CMP EAX, 5    ; cek EAX - 5, perbarui Flags\nJE  jika_sama ; lompat kalau ZF == 1\nJNE jika_beda ; lompat kalau ZF == 0','Instruksi CMP sama sekali tidak mengubah isi register EAX; ia hanya memengaruhi register Flags di CPU.','cpu','Bendera apa yang berubah menjadi 1 ketika CMP menemukan dua angka bernilai sama?',['ZF (Zero Flag)','CF (Carry Flag)','OF (Overflow Flag)','DF (Direction Flag)'],0,'Karena selisih dua angka yang sama adalah nol, Zero Flag (ZF) otomatis aktif.'],
+  [3,'Stack: Tumpukan LIFO','Kunci untuk mengerti bagaimana fungsi dipanggil, variabel sementara disimpan, dan bagaimana Bitcoin Script bekerja.','Stack adalah area memori sementara yang mengikuti aturan sederhana: Last In, First Out (terakhir masuk, pertama keluar). Perintah PUSH menaruh satu nilai ke puncak tumpukan. Perintah POP mengangkat nilai paling atas keluar dari tumpukan.','Seperti tumpukan piring bersih di meja dapur. Piring yang paling terakhir ditaruh di atas pasti menjadi piring pertama yang diambil.','PUSH 10   -> isi stack: [10]\nPUSH 20   -> isi stack: [10, 20]\nPOP  EAX  -> EAX jadi 20, sisa stack: [10]','Di arsitektur x86, setiap kali PUSH dijalankan, alamat memori puncak stack (ESP/RSP) bergerak turun menuju angka alamat yang lebih kecil.','cpu','Jika kamu menjalankan PUSH 7, PUSH 9, lalu POP EAX, berapa isi EAX?',['7','9','16','0'],1,'Angka 9 terakhir masuk, sehingga ia berada paling atas dan keluar lebih dulu saat POP.'],
+  [3,'Pointer & Tanda Kurung Siku','Menghilangkan ketakutan saat melihat tanda * di bahasa C atau [EAX] di kode Assembly.','Pointer hanyalah variabel biasa yang menyimpan nomor alamat RAM, bukan nilai akhirnya. Dalam sintaks Assembly Intel, tanda kurung siku [EAX] artinya: "buka loker RAM di alamat yang tercatat di EAX, lalu ambil isinya."','Seperti teman yang memberimu secarik kertas berisi alamat "Rak B-4". Kertasnya adalah pointer; buku di Rak B-4 adalah data yang kamu cari.','EAX   = 0x1000  (nomor alamat)\n[EAX] = 0x41    (isi data di dalam alamat 0x1000)','Error "null pointer" terjadi saat program mencoba membuka alamat 0x0—area yang sengaja dikunci oleh sistem operasi agar bug cepat ketahuan.','endian','Apa arti penulisan [EBX] pada sintaks Assembly Intel?',['Kalikan isi EBX dengan 2','Ambil data di RAM pada alamat yang disimpan oleh EBX','Hapus isi register EBX','Ubah EBX menjadi teks'],1,'Kurung siku menandakan akses ke isi memori (dereference) sesuai alamat di dalam register.'],
+
+  [4,'Compiler, Assembler, Linker','Menjawab pertanyaan kenapa program C/Rust jauh lebih ringan dibanding bahasa yang diterjemahkan saat jalan.','CPU tidak mengerti teks bahasa Python atau C. Kode sumber manusia harus melewati tiga tahap utama sebelum menjadi aplikasi siap klik: compiler menerjemahkannya ke Assembly, assembler mengubahnya ke byte mesin, dan linker menggabungkan semua bagian menjadi satu file program utuh.','Seperti membangun rumah: gambar desain arsitek -> instruksi kerja tukang -> perakitan bagian -> rumah siap huni.','program.c  --[Compiler]-->  program.s (Assembly)\n           --[Assembler]--> program.o (Byte Mesin)\n           --[Linker]-->    program.exe / elf','Assembler menerjemahkan teks instruksi seperti MOV menjadi byte opcode, sedangkan linker merangkai kode buatanmu dengan pustaka sistem operasi.','cpu','Tahap mana yang mengubah teks Assembly menjadi byte kode mesin?',['Assembler','Web browser','Firewall','Router'],0,'Tugas assembler adalah menerjemahkan mnemonic Assembly ke instruksi biner CPU.'],
+  [4,'Disassembly & Breakpoint 0xCC','Tahu rahasia sederhana bagaimana debugger bisa membekukan program di baris tertentu.','Disassembler membaca file program jadi lalu menerjemahkan byte mesinnya kembali menjadi teks Assembly agar manusia bisa mengauditnya. Saat kamu memasang breakpoint di debugger, alat itu sementara menukar 1 byte kode dengan 0xCC (INT3) supaya CPU berhenti dan melapor tepat di titik itu.','Seperti menyelipkan pembatas buku di halaman tertentu agar siapa pun yang sedang membaca langsung berhenti ketika sampai di sana.','Kode asli       : 0x401000: B8 05 00 00 00  mov eax, 5\nSaat breakpoint : 0x401000: CC 05 00 00 00  int3','Setelah berhenti, debugger menampilkan isi register dan memori, lalu mengembalikan byte asli (B8) ketika kamu melanjutkan eksekusi.','bits','Byte apa yang biasa disisipkan CPU x86 untuk software breakpoint?',['0x90 (NOP)','0xCC (INT3)','0x00','0xFF'],1,'INT3 (0xCC) hanya berukuran 1 byte dan langsung memicu pemberhentian untuk debugger.'],
+  [4,'Syscall: Pintu Masuk ke OS','Memahami batas keamanan antara aplikasi biasa dan inti sistem operasi (kernel).','Aplikasi biasa berjalan di ruang terbatas (user mode) dan dilarang menyentuh hard disk, layar, atau kartu jaringan secara langsung. Jika ingin menulis satu huruf ke layar, program harus menaruh nomor permintaan di register lalu memanggil instruksi syscall agar kernel OS yang mengerjakannya.','Tamu restoran tidak boleh masuk ke dapur untuk memasak sendiri. Ia memanggil pelayan (kernel) dan menyebutkan nomor menu pesanan.','Linux x86-64 (menulis ke layar):\nmov rax, 1   ; kode layanan write\nmov rdi, 1   ; layar (stdout)\nsyscall      ; serahkan kendali ke kernel','Pemisahan ruang User dan Kernel mencegah satu aplikasi yang error atau berbahaya mengambil alih seluruh perangkat keras komputer.','cpu','Mengapa aplikasi biasa tidak boleh langsung menulis ke perangkat keras?',['Agar kabel tidak cepat panas','Demi menjaga keamanan dan isolasi antar aplikasi oleh OS','Karena ASCII tidak mendukungnya','Supaya teks lebih rapi'],1,'Kernel memeriksa izin setiap permintaan sebelum meneruskannya ke hardware.'],
+
+  [5,'Buffer Overflow: Ruang Meluap','Memahami salah satu celah keamanan tertua dalam sejarah perangkat lunak.','Buffer adalah kotak memori dengan ukuran tetap yang disiapkan program untuk menampung input. Jika program tidak mengecek panjang input yang masuk, data berlebih tidak hilang—ia terus menulis keluar batas dan menimpa data penting di sebelahnya.','Seperti menuangkan 2 liter air ke botol berukuran 500 ml. Air sisanya tidak lenyap, melainkan tumpah dan membasahi barang-barang di atas meja.','Ruang disiapkan : 8 byte  [........]\nInput masuk     : 14 byte [ABCDEFGH][IJKLMN <- menimpa memori tetangga!]','Pertahanan modern seperti pengecekan panjang input, ASLR, stack canary, dan bahasa memory-safe (seperti Rust) dipakai untuk menutup celah ini.','stack','Langkah paling mendasar untuk mencegah buffer overflow adalah:',['Memperbesar resolusi layar','Selalu memeriksa panjang input sebelum menyalin ke memori','Menghapus file log','Mematikan koneksi suara'],1,'Validasi ukuran data memastikan penulisan tidak pernah melewati kapasitas buffer.'],
+  [5,'Integer Overflow: Kembali ke Nol','Tahu kenapa bug hitung sederhana bisa membuat harga atau jumlah barang tiba-tiba menjadi 0.','Karena setiap variabel angka di memori punya jumlah bit terbatas, ada nilai maksimal yang bisa ditampungnya. Untuk 1 byte tanpa tanda, batasnya 255. Jika 255 ditambah 1, hasilnya tidak menjadi 256—bit paling kiri terbuang sehingga sisanya berputar kembali ke 0.','Seperti meteran kilometer (odometer) mekanis 5 digit di motor tua: saat melewati 99999 dan maju 1 km, angkanya langsung kembali ke 00000.','uint8_t x = 255;   // biner: 11111111\nx = x + 1;         // hasil 9 bit: 1 00000000\n                   // yang muat 8 bit: 00000000 (0)','Bug seperti ini dihindari dengan memilih tipe angka yang cukup lebar serta mengaktifkan pengecekan overflow saat menghitung nilai penting.','bits','Jika variabel 8-bit unsigned bernilai 255 lalu ditambah 1, apa hasilnya?',['256','0','128','-1'],1,'Hanya 8 bit kanan yang muat disimpan, sehingga nilainya kembali ke 0.'],
+  [5,'Audit Awal dengan Daftar Strings','Langkah pertama yang aman dan cepat saat mulai memeriksa file binary milik sendiri.','Sebelum menghabiskan waktu berjam-jam membaca ribuan baris Assembly, analis keamanan biasanya menarik daftar potongan teks yang terbaca di dalam file (perintah strings). Dari situ sering langsung terlihat nama konfigurasi, pesan error, atau alamat tujuan jaringan.','Seperti membaca daftar komposisi bahan di belakang kemasan sebelum membedah isi makanannya di laboratorium.','strings contoh.bin\n  -> "config.json"\n  -> "SHA256_Init"\n  -> "error: izin ditolak"','Selalu lakukan pemeriksaan file asing di lingkungan terisolasi (virtual machine) dan hanya pada file yang memang berizin untuk diaudit.','hexfile','Apa guna utama memeriksa daftar strings pada audit awal file binary?',['Menghapus bug secara otomatis','Mendapatkan petunjuk awal teks, pesan, atau nama fungsi di dalam file','Mempercepat kinerja prosesor','Mengubah ukuran file'],1,'Daftar strings membantu memetakan konteks awal sebelum masuk ke analisis kode mesin.'],
+
+  [6,'SHA-256 & Efek Perubahan 1 Bit','Mengerti fondasi sidik jari file, verifikasi integritas, dan penambangan Bitcoin.','SHA-256 adalah fungsi matematis satu arah yang mengubah teks atau file sebesar apa pun menjadi deretan tetap 256 bit (64 karakter hex). Keunikannya: mengubah satu huruf atau satu titik saja akan mengacak sekitar setengah dari total 256 bit keluarannya.','Seperti sidik jari manusia: mudah dicetak dari jari, tetapi mustahil menebak bentuk wajah seseorang hanya dari gambar sidik jarinya.','SHA256("masferd")  = ...\nSHA256("masferd.") = ... (sekitar 50% bit langsung berubah!)\nCoba langsung di Lab #3 untuk melihat buktinya.','Hash bukanlah enkripsi. Enkripsi dirancang agar bisa dibuka kembali dengan kunci; hash memang tidak dirancang untuk dibalik.','sha','Apa perbedaan paling mendasar antara hash dan enkripsi?',['Hash selalu lebih panjang','Hash berjalan satu arah; enkripsi dua arah dengan kunci','Enkripsi tidak memakai biner','Hash hanya bekerja pada angka'],1,'Hash menjaga sidik jari integritas satu arah, sedangkan enkripsi melindungi kerahasiaan dua arah.'],
+  [6,'scrypt & Fungsi Boros Memori','Tahu kenapa beberapa algoritma kriptografi sengaja dirancang membutuhkan banyak RAM.','Berbeda dengan SHA-256 murni yang bisa dihitung sangat cepat dengan sedikit memori, algoritma scrypt sengaja mengisi dan mengacak tabel data besar di dalam RAM untuk setiap satu tebakan. Tujuannya membuat serangan tebak sandi massal menjadi jauh lebih mahal.','SHA-256 itu seperti lomba lari sprint. scrypt itu seperti lomba lari sambil memanggul lemari berat—membutuhkan ruang dan biaya jauh lebih besar.','scrypt(password, salt, N=16384, r=8, p=1)\nDipakai pada keamanan derivasi password & PoW koin seperti Litecoin/Dogecoin.','Bitcoin sendiri menggunakan SHA-256 ganda (sha256d), bukan scrypt.','sha','Mengapa algoritma scrypt sengaja dibuat membutuhkan RAM besar?',['Agar tampilan layar lebih tajam','Untuk memperlambat dan memahalkan serangan brute-force massal','Supaya tidak bisa dijalankan di komputer biasa','Untuk menggantikan fungsi hard disk'],1,'Menambahkan memori cepat dalam jumlah besar jauh lebih mahal daripada menggandakan sirkuit hitung sederhana.'],
+  [6,'Bitcoin Script: Transaksi Berbasis Stack','Melihat cara Bitcoin memvalidasi perpindahan koin tanpa database rekening bank.','Di Bitcoin, tidak ada tabel "saldo Budi = 5 koin". Setiap koin terikat pada sebuah teka-teki program kecil berbasis stack bernama Bitcoin Script. Transaksi dianggap sah hanya jika data pembuka yang kamu kirim membuat eksekusi script berakhir dengan nilai TRUE (1).','Seperti gembok kombinasi yang terbuka hanya ketika rangkaian angka dan langkah pembukanya menghasilkan jawaban akhir benar.','OP_2 OP_3 OP_ADD OP_5 OP_EQUAL\n[2] -> [2,3] -> [5] -> [5,5] -> [1 (TRUE)]','Bitcoin Script sengaja tidak memiliki loop bebas (bukan Turing-complete) agar tidak ada satu pun transaksi nakal yang bisa membuat komputer node macet tanpa henti.','btc','Mengapa Bitcoin Script sengaja tidak mendukung perulangan (loop) tak terbatas?',['Karena pembuatnya lupa menambahkan','Agar setiap node bisa memvalidasi transaksi dengan aman tanpa risiko macet selamanya','Supaya hanya berjalan di ponsel','Untuk menghemat panjang teks'],1,'Waktu eksekusi yang selalu terbatas menjaga keamanan dan kestabilan seluruh jaringan konsensus.']
+];
+
+let done = new Set();
+try { JSON.parse(localStorage.getItem('masferdbtc_v3_done')||'[]').forEach(x=>done.add(x)); } catch(_){}
+function saveDone(){ try { localStorage.setItem('masferdbtc_v3_done', JSON.stringify([...done])); } catch(_){} }
+
+let curRoom = 0, curTask = 0;
+function updateRank(){
+  const xp = done.size * 50;
+  const lvl = done.size >= 24 ? 'Level 5' : done.size >= 16 ? 'Level 4' : done.size >= 9 ? 'Level 3' : done.size >= 3 ? 'Level 2' : 'Level 1';
+  document.getElementById('rankHud').textContent = `${lvl} · ${xp} XP`;
+  document.getElementById('roomStat').textContent = `${done.size} / ${tasks.length} MATERI SELESAI`;
+}
+function jumpModule(rmId){
+  curRoom = rmId;
+  const first = tasks.findIndex(t => t[0] === rmId);
+  if (first >= 0) curTask = first;
+  renderRooms(); renderTaskNav(); renderTask();
+  document.getElementById('modul').scrollIntoView({behavior:'smooth'});
+}
+function renderRooms(){
+  document.getElementById('roomsGrid').innerHTML = rooms.map(rm => {
+    const rt = tasks.map((t,i)=>({t,i})).filter(x=>x.t[0]===rm.id);
+    const dn = rt.filter(x=>done.has(x.i)).length;
+    const pct = Math.round(dn / rt.length * 100);
+    return `<button type="button" class="room-card ${rm.id===curRoom?'active':''}" data-rm="${rm.id}">
+      <div class="room-top"><span style="color:var(--g)">${rm.code}</span><span class="lvl ${rm.lc}">${rm.lvl}</span></div>
+      <h3>${rm.name}</h3>
+      <p>${rm.desc}</p>
+      <div class="room-use">Hasil: ${rm.use}</div>
+      <div class="pbar"><span style="width:${pct}%"></span></div>
+      <span style="font-size:9px;color:var(--mut)">${dn}/${rt.length} selesai · ${pct}%</span>
+    </button>`;
+  }).join('');
+  document.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
+    curRoom = +b.dataset.rm;
+    const first = tasks.findIndex(t => t[0] === curRoom);
+    if (first >= 0) curTask = first;
+    renderRooms(); renderTaskNav(); renderTask();
+  }));
+}
+function renderTaskNav(){
+  const rm = rooms[curRoom];
+  document.getElementById('activeRoomTitle').textContent = `${rm.code} // ${rm.name.toUpperCase()}`;
+  const list = tasks.map((t,i)=>({t,i})).filter(x=>x.t[0]===curRoom);
+  document.getElementById('taskNav').innerHTML = list.map(({t,i}) => `
+    <button type="button" class="titem ${i===curTask?'active':''} ${done.has(i)?'done':''}" data-ti="${i}">
+      <span>${String(i+1).padStart(2,'0')} · ${t[1]}</span>
+      <span class="flag">${done.has(i)?'✓':'○'}</span>
+    </button>`).join('');
+  document.querySelectorAll('[data-ti]').forEach(b => b.addEventListener('click', () => { curTask = +b.dataset.ti; renderTaskNav(); renderTask(); }));
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function openLabTab(tab){
+  document.querySelectorAll('#labTabs [data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab===tab));
+  document.querySelectorAll('.lpane').forEach(p => p.classList.toggle('active', p.id==='pane-'+tab));
+  document.getElementById('lab').scrollIntoView({behavior:'smooth'});
+}
+function renderTask(){
+  const t = tasks[curTask], isD = done.has(curTask);
+  document.getElementById('taskPanel').innerHTML = `
+    <div class="t-meta">
+      <span>${rooms[t[0]].code} · MATERI ${curTask+1} DARI ${tasks.length}</span>
+      <span style="color:${isD?'var(--g)':'var(--mut)'}">${isD?'✓ SELESAI (+50 XP)':'BELUM SELESAI'}</span>
+    </div>
+    <h3>${esc(t[1])}</h3>
+    <div class="use-box"><b>MENGAPA INI PENTING</b>${esc(t[2])}</div>
+    <p class="explain-box">${esc(t[3])}</p>
+    <div class="art-grid">
+      <div class="art-card"><h5>ANALOGI SEDERHANA</h5><p>${esc(t[4])}</p></div>
+      <div class="art-card fact"><h5>FAKTA TEKNIS</h5><p>${esc(t[6])}</p></div>
+    </div>
+    <div class="code-blk">${esc(t[5])}</div>
+    <div class="row"><button type="button" class="btn sm sec" id="tryLabBtn">→ Uji di Lab (${t[7].toUpperCase()})</button></div>
+    <div class="quiz">
+      <div class="quiz-h"><span>UJI PEMAHAMAN</span><span>+50 XP</span></div>
+      <div class="quiz-q">${esc(t[8])}</div>
+      <div class="q-opts">${t[9].map((o,oi)=>`<button type="button" class="q-opt" data-q="${oi}">${esc(o)}</button>`).join('')}</div>
+      <div class="q-fb" id="qFb"></div>
+    </div>
+    <div class="t-nav">
+      <button type="button" class="btn sm sec" id="prevT" ${curTask===0?'disabled':''}>← Sebelumnya</button>
+      <button type="button" class="btn sm" id="nextT">${curTask===tasks.length-1?'Selesai ✓':'Berikutnya →'}</button>
+    </div>`;
+  document.getElementById('tryLabBtn').addEventListener('click', () => openLabTab(t[7]));
+  document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
+    const pick = +b.dataset.q, fb = document.getElementById('qFb');
+    document.querySelectorAll('[data-q]').forEach(x=>x.classList.remove('ok','no'));
+    if (pick === t[10]) {
+      b.classList.add('ok'); fb.style.color='var(--g)'; fb.textContent = 'Tepat. ' + t[11];
+      done.add(curTask); saveDone(); updateRank(); renderRooms(); renderTaskNav();
+    } else {
+      b.classList.add('no'); fb.style.color='#ff8a99'; fb.textContent = 'Belum tepat. Coba baca kembali penjelasan dan contoh di atas.';
+    }
+  }));
+  document.getElementById('prevT').addEventListener('click', () => { if (curTask>0){ curTask--; curRoom=tasks[curTask][0]; renderRooms(); renderTaskNav(); renderTask(); } });
+  document.getElementById('nextT').addEventListener('click', () => { if (curTask<tasks.length-1){ curTask++; curRoom=tasks[curTask][0]; renderRooms(); renderTaskNav(); renderTask(); } });
+}
+updateRank(); renderRooms(); renderTaskNav(); renderTask();
+
+// ===== SUBMENU DROPDOWNS =====
+const menuModul = document.getElementById('menuModul');
+menuModul.innerHTML = rooms.map(r => `<button type="button" data-jm="${r.id}"><span>${r.name}</span><small>${String(r.id+1).padStart(2,'0')}</small></button>`).join('');
+menuModul.querySelectorAll('[data-jm]').forEach(b => b.addEventListener('click', () => {
+  closeAllDd(); jumpModule(+b.dataset.jm);
+}));
+const labItems = [
+  ['bits','Saklar 8-Bit','01'], ['cpu','CPU x86 Mini','02'], ['sha','SHA-256 Asli','03'],
+  ['btc','Bitcoin Script','04'], ['endian','Little-Endian','05'],
+  ['hexfile','Hex Analyzer','06'], ['stack','Stack Frame','07']
+];
+const menuLab = document.getElementById('menuLab');
+menuLab.innerHTML = labItems.map(([k,n,idx]) => `<button type="button" data-jl="${k}"><span>${n}</span><small>${idx}</small></button>`).join('');
+menuLab.querySelectorAll('[data-jl]').forEach(b => b.addEventListener('click', () => {
+  closeAllDd(); openLabTab(b.dataset.jl);
+}));
+function closeAllDd(){
+  document.querySelectorAll('.dd').forEach(d => { d.classList.remove('open'); d.querySelector('button').setAttribute('aria-expanded','false'); });
+}
+document.querySelectorAll('.dd > button').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const dd = btn.parentElement, wasOpen = dd.classList.contains('open');
+    closeAllDd();
+    if (!wasOpen) { dd.classList.add('open'); btn.setAttribute('aria-expanded','true'); }
+  });
+});
+document.addEventListener('click', closeAllDd);
+
+// ===== LAB TABS =====
+document.querySelectorAll('#labTabs [data-tab]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#labTabs [data-tab]').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.lpane').forEach(p=>p.classList.remove('active'));
+  b.classList.add('active'); document.getElementById('pane-'+b.dataset.tab).classList.add('active');
+}));
+
+// LAB 1: 8-bit switches
+const op32 = {0x40:'INC EAX',0x41:'INC ECX',0x48:'DEC EAX',0x50:'PUSH EAX',0x55:'PUSH EBP',0x58:'POP EAX',0x74:'JE',0x75:'JNE',0x89:'MOV r/m,r',0x90:'NOP',0xB8:'MOV EAX,imm32',0xC3:'RET',0xCC:'INT3',0xF4:'HLT'};
+let bv = 65;
+function drawBits(){
+  const bin = bv.toString(2).padStart(8,'0'), ws = [128,64,32,16,8,4,2,1];
+  document.getElementById('bitRow').innerHTML = ws.map((w,i)=>`<button type="button" class="bit-sw ${bin[i]==='1'?'on':''}" data-b="${i}"><span class="w">${w}</span><span class="v">${bin[i]}</span></button>`).join('');
+  document.querySelectorAll('[data-b]').forEach(x=>x.addEventListener('click',()=>{ bv^=(1<<(7-+x.dataset.b)); drawBits(); }));
+  document.getElementById('decIn').value = bv;
+  const ch = (bv>=32&&bv<=126)?String.fromCharCode(bv):'(kontrol)';
+  if (bv>=32&&bv<=126) document.getElementById('chrIn').value = ch;
+  const sgn = bv>=128?bv-256:bv;
+  const opStr = (bv>=0x40&&bv<=0x4F) ? `32b: ${op32[bv]||'INC/DEC'} | 64b: REX prefix` : (op32[bv]||'data/operand');
+  document.getElementById('byteMetrics').innerHTML = `
+    <div class="mc"><small>BINER</small><b>${bin.slice(0,4)} ${bin.slice(4)}</b></div>
+    <div class="mc"><small>UNSIGNED / SIGNED</small><b>${bv} / ${sgn}</b></div>
+    <div class="mc"><small>HEX</small><b>0x${bv.toString(16).toUpperCase().padStart(2,'0')}</b></div>
+    <div class="mc"><small>ASCII</small><b>${esc(ch)}</b></div>
+    <div class="mc op"><small>OPCODE x86</small><b>${esc(opStr)}</b></div>`;
+}
+document.getElementById('decIn').addEventListener('input', e=>{ const v=parseInt(e.target.value,10); if(!isNaN(v)){ bv=Math.max(0,Math.min(255,v)); drawBits(); } });
+document.getElementById('chrIn').addEventListener('input', e=>{ if(e.target.value){ bv=e.target.value.charCodeAt(0)&255; drawBits(); } });
+document.querySelectorAll('[data-pb]').forEach(b=>b.addEventListener('click',()=>{ bv=+b.dataset.pb; drawBits(); }));
+drawBits();
+
+// LAB 2: CPU Mini
+const cPre = {
+  basic:'MOV EAX, 5\nMOV EBX, 3\nADD EAX, EBX\nINC EAX\nSUB EAX, 2',
+  xor:'MOV EAX, 99\nXOR EAX, EAX\nMOV ECX, 7\nXOR ECX, ECX',
+  loop:'MOV ECX, 4\nMOV EAX, 0\nloop:\nADD EAX, ECX\nDEC ECX\nCMP ECX, 0\nJNZ loop',
+  stack:'MOV EAX, 10\nMOV EBX, 20\nPUSH EAX\nPUSH EBX\nPOP EAX\nPOP EBX'
+};
+let cs = {EAX:0,EBX:0,ECX:0,EDX:0,ZF:0,SF:0,EIP:0,stk:[],last:{},lines:[],lbl:{},log:[]};
+function parseC(){
+  const ls=[], lb={};
+  document.getElementById('cpuCode').value.split('\n').forEach(r=>{
+    const cl=r.split(';')[0].trim(); if(!cl) return;
+    if(cl.endsWith(':')) lb[cl.slice(0,-1).toUpperCase()]=ls.length; else ls.push(cl);
+  });
+  cs.lines=ls; cs.lbl=lb;
+}
+function resetC(){ cs={EAX:0,EBX:0,ECX:0,EDX:0,ZF:0,SF:0,EIP:0,stk:[],last:{},lines:[],lbl:{},log:['Siap. Tekan STEP untuk menjalankan baris pertama.']}; parseC(); drawC(); }
+const gV = t => { const u=t.toUpperCase(); if(['EAX','EBX','ECX','EDX'].includes(u)) return cs[u]; return u.startsWith('0X')?(parseInt(u,16)||0):(parseInt(u,10)||0); };
+const sF = v => { cs.ZF=v===0?1:0; cs.SF=v<0?1:0; };
+function stepC(){
+  if(!cs.lines.length) parseC();
+  if(cs.EIP>=cs.lines.length){ cs.log.push('Selesai (HALT).'); drawC(); return false; }
+  const prev={...cs}; cs.last={};
+  const ln=cs.lines[cs.EIP], ps=ln.replace(/,/g,' ').split(/\s+/), op=ps[0].toUpperCase(), a=ps.slice(1), rg=(a[0]||'').toUpperCase();
+  let nip=cs.EIP+1;
+  if(op==='MOV'&&['EAX','EBX','ECX','EDX'].includes(rg)) cs[rg]=gV(a[1]||'0');
+  else if(op==='ADD'&&['EAX','EBX','ECX','EDX'].includes(rg)){ cs[rg]+=gV(a[1]||'0'); sF(cs[rg]); }
+  else if(op==='SUB'&&['EAX','EBX','ECX','EDX'].includes(rg)){ cs[rg]-=gV(a[1]||'0'); sF(cs[rg]); }
+  else if(op==='XOR'&&['EAX','EBX','ECX','EDX'].includes(rg)){ cs[rg]^=gV(a[1]||'0'); sF(cs[rg]); }
+  else if(op==='INC'&&['EAX','EBX','ECX','EDX'].includes(rg)){ cs[rg]++; sF(cs[rg]); }
+  else if(op==='DEC'&&['EAX','EBX','ECX','EDX'].includes(rg)){ cs[rg]--; sF(cs[rg]); }
+  else if(op==='CMP') sF(gV(a[0]||'0')-gV(a[1]||'0'));
+  else if(op==='PUSH') cs.stk.push(gV(a[0]||'0'));
+  else if(op==='POP'&&['EAX','EBX','ECX','EDX'].includes(rg)) cs[rg]=cs.stk.length?cs.stk.pop():0;
+  else if(op==='JMP'&&cs.lbl[rg]!==undefined) nip=cs.lbl[rg];
+  else if((op==='JZ'||op==='JE')&&cs.ZF===1&&cs.lbl[rg]!==undefined) nip=cs.lbl[rg];
+  else if((op==='JNZ'||op==='JNE')&&cs.ZF===0&&cs.lbl[rg]!==undefined) nip=cs.lbl[rg];
+  ['EAX','EBX','ECX','EDX','ZF','SF'].forEach(k=>{ if(cs[k]!==prev[k]) cs.last[k]=true; });
+  cs.log.push(`[${cs.EIP}] ${ln}`); if(cs.log.length>12) cs.log.shift();
+  cs.EIP=nip; drawC(); return true;
+}
+function drawC(){
+  document.getElementById('regGrid').innerHTML = [['EAX',cs.EAX],['EBX',cs.EBX],['ECX',cs.ECX],['EDX',cs.EDX],['EIP',cs.EIP],['STK',cs.stk.join(',')||'∅'],['ZF',cs.ZF],['SF',cs.SF],['HEX','0x'+(cs.EAX>>>0).toString(16).toUpperCase()]].map(([k,v])=>`<div class="rbox ${cs.last[k]?'chg':''}"><small>${k}</small><b>${v}</b></div>`).join('');
+  document.getElementById('cpuTrace').textContent = cs.log.join('\n');
+  document.getElementById('cpuNext').textContent = cs.lines[cs.EIP] ? `Baris berikutnya [${cs.EIP}]: ${cs.lines[cs.EIP]}` : 'Semua baris sudah dijalankan.';
+}
+document.getElementById('cpuPreset').addEventListener('change', e=>{ document.getElementById('cpuCode').value=cPre[e.target.value]; resetC(); });
+document.getElementById('cpuCode').addEventListener('input', resetC);
+document.getElementById('cpuStep').addEventListener('click', stepC);
+document.getElementById('cpuReset').addEventListener('click', resetC);
+document.getElementById('cpuRun').addEventListener('click', ()=>{ let g=0; while(g++<40&&stepC()){} });
+document.getElementById('cpuCode').value = cPre.basic; resetC();
+
+// LAB 3: Real SHA-256 (offline)
+function sha256(ascii){
+  const rr=(v,a)=>(v>>>a)|(v<<(32-a)), mw=Math.pow(2,32), wds=[], al=ascii.length*8;
+  let h=sha256.h=sha256.h||[], k=sha256.k=sha256.k||[], pc=k.length, ic={};
+  for(let c=2;pc<64;c++) if(!ic[c]){ for(let i=0;i<313;i+=c) ic[i]=c; h[pc]=(Math.pow(c,.5)*mw)|0; k[pc++]=(Math.pow(c,1/3)*mw)|0; }
+  ascii+='\x80'; while(ascii.length%64-56) ascii+='\x00';
+  for(let i=0;i<ascii.length;i++) wds[i>>2]|=ascii.charCodeAt(i)<<((3-i)%4)*8;
+  wds.push((al/mw)|0, al);
+  const H=h.slice(0);
+  for(let j=0;j<wds.length;){
+    const w=wds.slice(j,j+=16), oh=H.slice(0);
+    for(let i=0;i<64;i++){
+      const w15=w[i-15], w2=w[i-2], a=H[0], e=H[4];
+      const t1=H[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&H[5])^((~e)&H[6]))+k[i]+(w[i]=i<16?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      const t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&H[1])^(a&H[2])^(H[1]&H[2]));
+      H.unshift((t1+t2)|0); H[4]=(H[4]+t1)|0; H.pop();
+    }
+    for(let i=0;i<8;i++) H[i]=(H[i]+oh[i])|0;
+  }
+  let res=''; for(let i=0;i<8;i++) for(let j=3;j+1;j--){ const b=(H[i]>>(j*8))&255; res+=((b<16)?'0':'')+b.toString(16); }
+  return res;
+}
+const u8s = s => unescape(encodeURIComponent(s));
+const h2b = hx => { let o=''; for(let i=0;i<hx.length;i++) o+=parseInt(hx[i],16).toString(2).padStart(4,'0'); return o; };
+function drawSha(){
+  const ha=sha256(u8s(document.getElementById('shaA').value)), hb=sha256(u8s(document.getElementById('shaB').value));
+  document.getElementById('shaOutA').textContent=ha; document.getElementById('shaOutB').textContent=hb;
+  const ba=h2b(ha), bb=h2b(hb); let fl=0, g='';
+  for(let i=0;i<256;i++){ const d=ba[i]!==bb[i]; if(d) fl++; g+=`<div class="hb ${d?'fl':(bb[i]==='1'?'on':'')}"></div>`; }
+  document.getElementById('shaStat').textContent=`Bit yang berubah: ${fl} dari 256 bit (${(fl/256*100).toFixed(1)}%)`;
+  document.getElementById('shaGrid').innerHTML=g;
+}
+document.getElementById('shaA').addEventListener('input', drawSha);
+document.getElementById('shaB').addEventListener('input', drawSha);
+drawSha();
+
+// LAB 4: Bitcoin Script VM
+const bPre = {
+  math:'OP_2 OP_3 OP_ADD OP_5 OP_EQUAL',
+  dup:'OP_7 OP_DUP OP_ADD OP_14 OP_EQUAL',
+  fail:'OP_2 OP_4 OP_ADD OP_5 OP_EQUAL',
+  p2pkh:'<SIG_OK> <PUBKEY> OP_DUP OP_HASH160 <PUBHASH> OP_EQUALVERIFY OP_CHECKSIG'
+};
+let bt=[], bi=0, bs=[], bl=[];
+function resetB(){ bt=document.getElementById('btcCode').value.trim().split(/\s+/).filter(Boolean); bi=0; bs=[]; bl=['Siap dieksekusi.']; drawB(); }
+function stepB(){
+  if(bi>=bt.length){ const ok=bs.length&&String(bs[bs.length-1]).startsWith('1'); bl.push(ok?'HASIL: VALID ✓':'HASIL: DITOLAK ✗'); drawB(); return false; }
+  const tk=bt[bi++], u=tk.toUpperCase();
+  if(u==='OP_DUP'&&bs.length){ bs.push(bs[bs.length-1]); bl.push('OP_DUP: gandakan elemen atas'); }
+  else if(u==='OP_ADD'&&bs.length>=2){ const b=+bs.pop(),a=+bs.pop(); bs.push(a+b); bl.push(`OP_ADD: ${a} + ${b} = ${a+b}`); }
+  else if(u==='OP_EQUAL'&&bs.length>=2){ const b=bs.pop(),a=bs.pop(),r=String(a)===String(b)?'1 (TRUE)':'0 (FALSE)'; bs.push(r); bl.push(`OP_EQUAL -> ${r}`); }
+  else if(u==='OP_HASH160'&&bs.length){ bs.pop(); bs.push('HASH(<PUBKEY>)'); bl.push('OP_HASH160 (simbolis)'); }
+  else if(u==='OP_EQUALVERIFY'&&bs.length>=2){ bs.pop(); bs.pop(); bl.push('OP_EQUALVERIFY: cocok'); }
+  else if(u==='OP_CHECKSIG'&&bs.length>=2){ bs.pop(); const sg=bs.pop(),r=String(sg).includes('OK')?'1 (TRUE)':'0 (FALSE)'; bs.push(r); bl.push(`OP_CHECKSIG -> ${r}`); }
+  else if(/^OP_\d+$/.test(u)){ const n=+u.slice(3); bs.push(n); bl.push(`PUSH ${n}`); }
+  else { bs.push(tk); bl.push(`PUSH ${tk}`); }
+  if(bl.length>9) bl.shift(); drawB(); return true;
+}
+function drawB(){
+  document.getElementById('btcLog').textContent=bl.join('\n');
+  document.getElementById('btcStack').innerHTML=bs.length?bs.map((x,i)=>`<div class="sitem"><span>#${i}</span><b>${esc(x)}</b></div>`).join(''):'<div style="color:#4b6a5a;font-size:11px;text-align:center;margin:auto">(stack kosong)</div>';
+}
+document.getElementById('btcPreset').addEventListener('change', e=>{ document.getElementById('btcCode').value=bPre[e.target.value]; resetB(); });
+document.getElementById('btcCode').addEventListener('input', resetB);
+document.getElementById('btcStep').addEventListener('click', stepB);
+document.getElementById('btcReset').addEventListener('click', resetB);
+document.getElementById('btcRun').addEventListener('click', ()=>{ let g=0; while(g++<30&&stepB()){} });
+document.getElementById('btcCode').value=bPre.math; resetB();
+
+// LAB 5: Little-Endian
+function drawE(){
+  const raw=document.getElementById('endIn').value.toUpperCase().replace(/[^0-9A-F]/g,'').padStart(8,'0').slice(0,8);
+  const b=[raw.slice(0,2),raw.slice(2,4),raw.slice(4,6),raw.slice(6,8)], r=[...b].reverse();
+  const mk=a=>a.map((x,i)=>{ const v=parseInt(x,16), c=(v>=32&&v<=126)?`'${String.fromCharCode(v)}'`:'non-text'; return `<div class="mcell"><small>0x100${i}</small><b>${x}</b><span>${v} · ${c}</span></div>`; }).join('');
+  document.getElementById('memL').innerHTML=mk(r); document.getElementById('memB').innerHTML=mk(b);
+}
+document.getElementById('endIn').addEventListener('input', drawE);
+document.querySelectorAll('[data-pe]').forEach(b=>b.addEventListener('click',()=>{ document.getElementById('endIn').value=b.dataset.pe; drawE(); }));
+drawE();
+
+// LAB 6: HEX FILE ANALYZER (100% LOKAL, TANPA UPLOAD)
+function detectMagic(bytes){
+  if (bytes.length >= 4 && bytes[0]===0x7F && bytes[1]===0x45 && bytes[2]===0x4C && bytes[3]===0x46) return 'ELF Executable (Linux)';
+  if (bytes.length >= 2 && bytes[0]===0x4D && bytes[1]===0x5A) return 'PE / MZ Executable (Windows)';
+  if (bytes.length >= 4 && bytes[0]===0x89 && bytes[1]===0x50 && bytes[2]===0x4E && bytes[3]===0x47) return 'PNG Image';
+  if (bytes.length >= 3 && bytes[0]===0xFF && bytes[1]===0xD8 && bytes[2]===0xFF) return 'JPEG Image';
+  if (bytes.length >= 4 && bytes[0]===0x25 && bytes[1]===0x50 && bytes[2]===0x44 && bytes[3]===0x46) return 'PDF Document';
+  if (bytes.length >= 4 && bytes[0]===0x50 && bytes[1]===0x4B && bytes[2]===0x03 && bytes[3]===0x04) return 'ZIP / Office Archive';
+  return 'Teks / Format tidak dikenal';
+}
+function calcEntropy(bytes){
+  if (!bytes.length) return 0;
+  const freq = new Array(256).fill(0);
+  for (let i = 0; i < bytes.length; i++) freq[bytes[i]]++;
+  let ent = 0;
+  for (let i = 0; i < 256; i++) if (freq[i]) { const p = freq[i]/bytes.length; ent -= p * Math.log2(p); }
+  return ent;
+}
+function renderBytesAnalysis(bytes, label){
+  const cap = Math.min(bytes.length, 512);
+  let dump = '';
+  for (let off = 0; off < cap; off += 16) {
+    const slice = bytes.slice(off, Math.min(off + 16, cap));
+    const hx = Array.from(slice, b => b.toString(16).toUpperCase().padStart(2,'0')).join(' ').padEnd(47, ' ');
+    const asc = Array.from(slice, b => (b>=32 && b<=126) ? String.fromCharCode(b) : '.').join('');
+    dump += `${off.toString(16).toUpperCase().padStart(8,'0')}  ${hx}  |${asc}|\n`;
+  }
+  const ent = calcEntropy(bytes.slice(0, 4096));
+  const magic = detectMagic(bytes);
+  document.getElementById('hexMeta').innerHTML = `
+    <div class="mc"><small>SUMBER</small><b>${esc(label)}</b></div>
+    <div class="mc"><small>UKURAN</small><b>${bytes.length.toLocaleString('id-ID')} byte</b></div>
+    <div class="mc op"><small>MAGIC BYTES</small><b>${esc(magic)}</b></div>
+    <div class="mc"><small>ENTROPI (0–8)</small><b>${ent.toFixed(2)} bit/byte</b></div>`;
+  document.getElementById('hexDumpOut').textContent = dump || '(berkas kosong)';
+  const found = [];
+  let cur = '';
+  const sLimit = Math.min(bytes.length, 8192);
+  for (let i = 0; i < sLimit; i++) {
+    const b = bytes[i];
+    if (b >= 32 && b <= 126) cur += String.fromCharCode(b);
+    else { if (cur.length >= 4) found.push(cur); cur = ''; }
+  }
+  if (cur.length >= 4) found.push(cur);
+  document.getElementById('hexStringsOut').textContent = found.length ? found.slice(0, 24).join('\n') : '(tidak ada teks ASCII >= 4 huruf)';
+}
+const hexSamples = {
+  elf: new Uint8Array([0x7F,0x45,0x4C,0x46,0x02,0x01,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x03,0x00,0x3E,0x00,0x01,0x00,0x00,0x00,0x6D,0x61,0x69,0x6E,0x00,0x53,0x48,0x41,0x32,0x35,0x36,0x00,0x4D,0x61,0x73,0x66,0x65,0x72,0x64,0x00,0x2E,0x74,0x65,0x78,0x74]),
+  pe: new Uint8Array([0x4D,0x5A,0x90,0x00,0x03,0x00,0x00,0x00,0x04,0x00,0x00,0x00,0xFF,0xFF,0x00,0x00,0x54,0x68,0x69,0x73,0x20,0x70,0x72,0x6F,0x67,0x72,0x61,0x6D,0x20,0x69,0x73,0x20,0x61,0x20,0x73,0x61,0x6D,0x70,0x6C,0x65]),
+  txt: new TextEncoder().encode('Masferd Low-Level Lab\nContoh isi file teks biasa untuk inspeksi hex dump.\n')
+};
+const hexDrop = document.getElementById('hexDrop'), hexFileIn = document.getElementById('hexFileIn');
+hexDrop.addEventListener('click', () => hexFileIn.click());
+hexDrop.addEventListener('dragover', e => { e.preventDefault(); hexDrop.classList.add('over'); });
+hexDrop.addEventListener('dragleave', () => hexDrop.classList.remove('over'));
+hexDrop.addEventListener('drop', e => {
+  e.preventDefault(); hexDrop.classList.remove('over');
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) readLocalFile(e.dataTransfer.files[0]);
+});
+hexFileIn.addEventListener('change', e => { if (e.target.files && e.target.files[0]) readLocalFile(e.target.files[0]); });
+function readLocalFile(file){
+  const fr = new FileReader();
+  fr.onload = () => renderBytesAnalysis(new Uint8Array(fr.result), file.name);
+  fr.readAsArrayBuffer(file);
+}
+document.querySelectorAll('[data-hsample]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.hsample;
+  renderBytesAnalysis(hexSamples[k], 'Contoh: ' + k.toUpperCase());
+}));
+renderBytesAnalysis(hexSamples.elf, 'Contoh: ELF');
+
+// LAB 7: STACK FRAME OVERFLOW VISUALIZER
+let canaryOn = true;
+function renderStackFrame(){
+  const txt = document.getElementById('sfInput').value || '';
+  const bytes = new TextEncoder().encode(txt);
+  const buf = Array.from(bytes.slice(0, 8), b => String.fromCharCode(b>=32&&b<=126?b:46)).join('').padEnd(8, '·');
+  const over = bytes.length > 8;
+  const hitCanary = bytes.length > 8 && canaryOn;
+  const hitRbp = bytes.length > (canaryOn ? 12 : 8);
+  const hitRet = bytes.length > (canaryOn ? 20 : 16);
+  const canaryVal = hitCanary ? 'RUSAK (' + txt.slice(8,12) + ')' : (canaryOn ? '0xC0FFEE00' : '(nonaktif)');
+  const rbpStart = canaryOn ? 12 : 8;
+  const retStart = canaryOn ? 20 : 16;
+  const rbpVal = hitRbp ? txt.slice(rbpStart, rbpStart+8) : '0x00407FF0';
+  const retVal = hitRet ? txt.slice(retStart, retStart+8) : '0x00401040';
+  document.getElementById('sfGrid').innerHTML = `
+    <div class="sf-slot"><small>buf[0..7] (8 byte)</small><b>${esc(buf)}</b></div>
+    <div class="sf-slot canary ${hitCanary?'hit':''}"><small>Stack Canary (${canaryOn?'aktif':'mati'})</small><b>${esc(canaryVal)}</b></div>
+    <div class="sf-slot rbp ${hitRbp?'hit':''}"><small>Saved RBP</small><b>${esc(rbpVal)}</b></div>
+    <div class="sf-slot ret ${hitRet?'hit':''}"><small>Return Address</small><b>${esc(retVal)}</b></div>`;
+  const st = document.getElementById('sfStatus');
+  if (!over) {
+    st.className = 'sf-status';
+    st.textContent = `Aman: ${bytes.length}/8 byte terisi. Seluruh input masih berada di dalam batas buf[8].`;
+  } else if (hitCanary) {
+    st.className = 'sf-status warn';
+    st.textContent = `Peringatan terdeteksi: input ${bytes.length} byte melewati batas buf[8] dan merusak nilai Stack Canary. Sistem operasi/compiler menghentikan program sebelum return address dipakai (stack smashing detected).`;
+  } else if (hitRet) {
+    st.className = 'sf-status danger';
+    st.textContent = `Bahaya (tanpa canary): input ${bytes.length} byte telah menimpa Return Address. Saat fungsi selesai, CPU akan melompat ke alamat yang rusak dan menyebabkan crash atau risiko keamanan serius.`;
+  } else {
+    st.className = 'sf-status warn';
+    st.textContent = `Input ${bytes.length} byte telah melewati batas buf[8] dan mulai menimpa area Saved RBP di sebelahnya.`;
+  }
+}
+document.getElementById('sfInput').addEventListener('input', renderStackFrame);
+document.getElementById('sfCanaryBtn').addEventListener('click', e => {
+  canaryOn = !canaryOn;
+  e.target.textContent = 'Canary: ' + (canaryOn ? 'ON' : 'OFF');
+  renderStackFrame();
+});
+document.querySelectorAll('[data-sf]').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('sfInput').value = b.dataset.sf;
+  renderStackFrame();
+}));
+renderStackFrame();
+
+</script>
+</body>
+</html>

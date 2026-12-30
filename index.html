@@ -956,7 +956,9 @@ function syncEscState(){
   if (isFs) escFloatBtn.textContent = 'ESC · Tutup Layar Penuh';
   else if (hasMax) escFloatBtn.textContent = 'ESC · Tutup Jendela';
 }
+let wasTiledBeforeFs = false;
 function enterFs(){
+  wasTiledBeforeFs = stage.classList.contains('tiled');
   stageShell.classList.add('fs-mode');
   stage.classList.add('tiled');
   winWraps.forEach(w => w.classList.remove('minimized','maximized'));
@@ -967,8 +969,10 @@ function enterFs(){
 }
 function exitFs(){
   stageShell.classList.remove('fs-mode');
+  if (!wasTiledBeforeFs) stage.classList.remove('tiled');
   try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{}); } catch(_){}
   winWraps.forEach(x => x.classList.remove('maximized'));
+  renderDock();
   syncEscState();
 }
 document.getElementById('btnFs').addEventListener('click', enterFs);
